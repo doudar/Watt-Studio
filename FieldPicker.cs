@@ -1,8 +1,14 @@
+#if BROWSER
+using PickerOwner = WattStudio.StudioWindow;
+#else
+using PickerOwner = Avalonia.Controls.Window;
+#endif
+
 namespace WattStudio;
 
 // Live recordings and file comparisons use the same controls. A per-source
 // choice is an exception to the global field rule, even for a hidden field.
-sealed class FieldPicker : Window
+sealed class FieldPicker : StudioWindow
 {
     readonly FieldVisibility settings;
     readonly string? sensor;
@@ -15,21 +21,32 @@ sealed class FieldPicker : Window
     internal int FieldCount => fields.Length;
     internal event Action? Edited;
 
-    public static Task EditAsync(Window owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor = null)
+    public static Task EditAsync(PickerOwner owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor = null)
         => new FieldPicker(owner, settings, fields, sensor).ShowDialog(owner);
 
-    internal FieldPicker(Window owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor)
+    internal FieldPicker(PickerOwner owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor)
     {
         this.settings = settings;
         this.sensor = sensor;
         available = fields;
-        live = owner is MainWindow;
         Title = "Watt-Studio   /   Display fields";
-        Width = 610; Height = Math.Min(662, owner.Screens.ScreenFromWindow(owner) is { } screen ? screen.WorkingArea.Height / screen.Scaling - 40 : 662); MinWidth = 520; MinHeight = 445;
+        Width = 610; MinWidth = 520; MinHeight = 445;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+#if BROWSER
+        live = owner is not CompareWindow;
+        Height = 662;
+#else
+        live = owner is MainWindow;
+        Height = Math.Min(662, owner.Screens.ScreenFromWindow(owner) is { } screen ? screen.WorkingArea.Height / screen.Scaling - 40 : 662);
         ShowInTaskbar = false;
+#endif
         var layout = new DockPanel();
-        Content = new Border { Background = (Brush)this.FindResource("Workspace")!, Padding = new Thickness(20), Child = layout };
+        Content = new Border
+        {
+            Background = owner.FindResource("Workspace") as Brush ?? WattStudio.Theme.Ink("EDECE7"),
+            Padding = new Thickness(20),
+            Child = layout
+        };
         var top = new StackPanel();
         DockPanel.SetDock(top, Dock.Top); layout.Children.Add(top);
         top.Children.Add(new TextBlock { Text = sensor ?? (live ? "All sensors" : "All activities"), FontSize = 21, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -79,14 +96,17 @@ sealed class FieldPicker : Window
             Child = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
         });
         RefreshFields();
-        if (live && !App.IsTesting)
+#if !BROWSER
+        if (App.IsTesting) return;
+#endif
+        if (live)
         {
             // Modal windows still pump the recorder dispatcher. A newly
             // discovered channel must be selectable without closing the list.
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) => RefreshFields();
             Loaded += (_, _) => timer.Start();
-            Closed += (_, _) => timer.Stop();
+            Unloaded += (_, _) => timer.Stop();
         }
     }
     internal void RefreshFields()
@@ -158,11 +178,29 @@ sealed class FieldPicker : Window
         var title = "Watt-Studio " + (live ? "sensor" : "activity") + " fields";
         try
         {
-            string? path = save ? await Dialogs.Save(this, title, "Fields" + ext, "*" + ext)
-                : (await Dialogs.Open(this, title, ["*" + ext])).FirstOrDefault();
-            if (path == null) return;
-            if (save) settings.Save(path);
-            else { settings.Load(path); Edited?.Invoke(); search.Clear(); RenderFields(); }
+            if (save)
+            {
+                string? path = await Dialogs.Save(this, title, "Fields" + ext, "*" + ext);
+                if (path == null) return;
+                settings.Save(path);
+#if BROWSER
+                BrowserFiles.Download(path);
+#endif
+            }
+            else
+            {
+                string[] paths = await Dialogs.Open(this, title, ["*" + ext]);
+                if (paths.Length == 0) return;
+#if BROWSER
+                try { settings.Load(paths[0]); }
+                finally { BrowserFiles.Cleanup(paths); }
+#else
+                settings.Load(paths[0]);
+#endif
+                Edited?.Invoke();
+                search.Clear();
+                RenderFields();
+            }
         }
         catch (Exception ex) { await Dialogs.Alert(this, "Field preset", ex.Message); }
     }

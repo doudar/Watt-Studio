@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Browser/**</DefaultItemExcludes>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
     <TargetFramework>net9.0</TargetFramework>
     <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win-'))">net9.0-windows10.0.19041.0</TargetFramework>

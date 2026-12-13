@@ -5,6 +5,55 @@ namespace WattStudio;
 
 static class Dialogs
 {
+#if BROWSER
+    public static Task<string[]> Open(StudioWindow owner, string title, string[] patterns, bool multiple = false, string? folder = null)
+    {
+        string? filter = patterns.Any(p => p is "*.fit" or "*.gpx" or "*.csv")
+            ? null : string.Join(",", patterns.Select(pattern => pattern.TrimStart('*')));
+        return BrowserFiles.PickAsync(filter);
+    }
+
+    public static Task<string?> Save(StudioWindow owner, string title, string fileName, string pattern)
+    {
+        // The browser will prompt for the destination or use its downloads folder.
+        string leaf = Path.GetFileName(fileName);
+        if (leaf is "" or "." or "..") leaf = "Watt-Studio" + Path.GetExtension(pattern);
+        return Task.FromResult<string?>(Path.Combine("/exports", leaf));
+    }
+
+    public static void OpenPath(string path)
+    {
+        if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            BrowserFiles.OpenUrl(uri.AbsoluteUri);
+        else
+            BrowserFiles.Download(path);
+    }
+
+    public static Task Alert(StudioWindow owner, string title, string message) => Prompt(owner, title, message);
+
+    public static async Task<bool> Prompt(StudioWindow owner, string title, string message, string? accept = null)
+    {
+        var dialog = new StudioWindow { Title = title, Width = 490, Height = 235, MinWidth = 260, MinHeight = 165 };
+        var panel = new DockPanel { Margin = new Thickness(20) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Margin = new Thickness(0, 15, 0, 0) };
+        var cancel = new Button { Content = accept == null ? "OK" : "Cancel" };
+        cancel.Click += (_, _) => dialog.Close();
+        buttons.Children.Add(cancel);
+        bool accepted = false;
+        if (accept != null)
+        {
+            var confirm = new Button { Content = accept, Classes = { "Primary" } };
+            confirm.Click += (_, _) => { accepted = true; dialog.Close(); };
+            buttons.Children.Add(confirm);
+        }
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
+        panel.Children.Add(new ScrollViewer { Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap } });
+        dialog.Content = panel;
+        await dialog.ShowDialog(owner);
+        return accepted;
+    }
+#else
     public static async Task<string[]> Open(Window owner, string title, string[] patterns, bool multiple = false, string? folder = null)
     {
         var storage = owner.StorageProvider;
@@ -75,4 +124,5 @@ static class Dialogs
         }
         return await result.Task;
     }
+#endif
 }

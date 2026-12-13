@@ -20,7 +20,7 @@ class Plot : Control
     public (int start, int end)? Selection;
     public new (int first, int end) Bounds => Selection ?? (Span > 0 ? Math.Max(0, Data.Rows.Count - Span) : 0, Data.Rows.Count);
     public Action? Changed;
-    public Action<Plot, int?>? CursorMoved;
+    public Action<Plot, int?>? CursorMoved { get; set; }
     public int? LinkedTime;
     public Comparison? Study;
     public string LiveUnit = "W";

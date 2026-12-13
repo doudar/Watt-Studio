@@ -21,7 +21,9 @@ sealed class Meter(Source source) : IDisposable
     public volatile bool Connected;
     public long LastAt;
     public volatile int LastWatts;
+#if !BROWSER
     IDisposable? ant;
+#endif
     readonly object sync = new();
     readonly Dictionary<Metric, Reading> latest = [];
     readonly Dictionary<string, string> info = [];
@@ -57,6 +59,7 @@ sealed class Meter(Source source) : IDisposable
             if (frame.Values.Count > 0) Interlocked.Exchange(ref LastAt, now);
         }
     }
+#if !BROWSER
     public void Start(Action<Meter, TelemetryFrame> receive)
     {
         var token = stop.Token;
@@ -96,8 +99,11 @@ sealed class Meter(Source source) : IDisposable
             }
         }, token);
     }
-    public bool Fresh => Interlocked.Read(ref LastAt) is long t && t != 0 && Stopwatch.GetElapsedTime(t).TotalSeconds < 3;
     public void Dispose() { stop.Cancel(); ant?.Dispose(); }
+#else
+    public void Dispose() => stop.Cancel();
+#endif
+    public bool Fresh => Interlocked.Read(ref LastAt) is long t && t != 0 && Stopwatch.GetElapsedTime(t).TotalSeconds < 3;
 }
 
 record Stats(int Count, double Average, double Peak, int Matched, double Bias, double Percent, double Mae);

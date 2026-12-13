@@ -4,7 +4,7 @@ using static WattStudio.TestReport;
 
 namespace WattStudio;
 
-public partial class AnalysisWindow : Window
+public partial class AnalysisWindow : StudioWindow
 {
     readonly Comparison data = null!;
     readonly int first, end;
@@ -187,6 +187,9 @@ public partial class AnalysisWindow : Window
         {
             if (html) Report.ExportHtml(path, Notes.Text ?? "");
             else Report.ExportEvents(path);
+#if BROWSER
+            BrowserFiles.Download(path);
+#endif
         }
         catch (Exception ex) { await Dialogs.Alert(this, "Could not save", ex.Message); }
     }

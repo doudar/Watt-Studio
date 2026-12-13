@@ -1,9 +1,9 @@
-<Window x:Class="WattStudio.AnalysisWindow"
+<local:StudioWindow x:Class="WattStudio.AnalysisWindow"
  xmlns="https://github.com/avaloniaui"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WattStudio"
  Title="Watt-Studio  ·  Test analysis" Width="1080" Height="740" MinWidth="910" MinHeight="550"
  x:CompileBindings="False" WindowStartupLocation="CenterOwner">
- <Window.Styles>
+ <local:StudioWindow.Styles>
   <Style Selector="TabItem">
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="FontSize" Value="13"/>
@@ -24,7 +24,7 @@
    <Setter Property="Background" Value="{StaticResource Paper}"/>
    <Setter Property="BorderBrush" Value="{StaticResource Orange}"/>
   </Style>
- </Window.Styles>
+ </local:StudioWindow.Styles>
  <Border Background="{StaticResource Workspace}" Padding="18">
  <DockPanel>
   <DockPanel DockPanel.Dock="Top" Margin="1,0,0,14">
@@ -99,4 +99,4 @@
   </TabControl>
  </DockPanel>
  </Border>
-</Window>
+</local:StudioWindow>

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net9.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>WattStudio</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <CompressionEnabled>false</CompressionEnabled>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableThreads>false</WasmEnableThreads>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- JSON session records, FIT developer fields and grid bindings use reflection. -->
+    <TrimmerRootAssembly Include="$(AssemblyName);FitSDK;Avalonia.Controls.DataGrid" />
+    <PackageReference Include="Avalonia.Browser" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <PackageReference Include="Garmin.FIT.Sdk" Version="21.214.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Share the desktop views and data engine. Keep all native transports out. -->
+    <Compile Include="../Globals.cs;../StudioWindow.cs;../Dialogs.cs;../Plot.cs;../PairPlot.cs;../TrackView.cs;../MapTiles.cs" />
+    <Compile Include="../ActivityImport.cs;../Ride.cs;../SessionFields.cs;../Telemetry.cs;../Recorder.cs;../GattDecoder.cs" />
+    <Compile Include="../Analysis.cs;../Comparison.cs;../SignalMatch.cs;../TestReport.cs;../FieldPicker.cs;../FieldVisibility.cs" />
+    <Compile Include="../CompareWindow.axaml.cs;../AnalysisWindow.axaml.cs" />
+    <AvaloniaResource Include="../Brand.png" Link="Brand.png" />
+    <AvaloniaXaml Include="../App.axaml;../CompareWindow.axaml;../AnalysisWindow.axaml" Link="%(Filename)%(Extension)" />
+    <Content Include="../Brand.png" Link="wwwroot/Brand.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../LICENSE" Link="wwwroot/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Notices/*.txt" Link="wwwroot/Notices/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -6,11 +6,12 @@ namespace WattStudio;
 // Only the currently displayed viewport can queue requests. There is no
 // route prefetch, and offline views never call the network or disk cache.
 readonly record struct Tile(int Z, int X, int Y);
-sealed class TileCache(HttpClient http, string directory)
+sealed class TileCache(HttpClient http, string? directory)
 {
     public static readonly TileCache Shared = new(
         new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_097_152 },
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Watt-Studio", "OSM"));
+        OperatingSystem.IsBrowser() ? null :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Watt-Studio", "OSM"));
     readonly SemaphoreSlim limit = new(2);
     static Bitmap Decode(byte[] bytes)
     {
@@ -23,10 +24,11 @@ sealed class TileCache(HttpClient http, string directory)
         Bitmap? old = null;
         try
         {
-            string path = Path.Combine(directory, $"{tile.Z}-{tile.X}-{tile.Y}.png");
+            // The browser supplies its own HTTP cache and identifying headers.
+            string? path = directory == null ? null : Path.Combine(directory, $"{tile.Z}-{tile.X}-{tile.Y}.png");
             try
             {
-                if (File.Exists(path))
+                if (path != null && File.Exists(path))
                 {
                     old = Decode(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false));
                     if (File.GetLastWriteTimeUtc(path) > DateTime.UtcNow) return old;
@@ -34,15 +36,18 @@ sealed class TileCache(HttpClient http, string directory)
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { /* Try the network for unreadable entries. */ }
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://tile.openstreetmap.org/{tile.Z}/{tile.X}/{tile.Y}.png");
-            request.Headers.UserAgent.ParseAdd("Watt-Studio/2.0 (+https://github.com/doudar/Watt-Studio)");
-            request.Version = System.Net.HttpVersion.Version20;
+            if (!OperatingSystem.IsBrowser())
+            {
+                request.Headers.UserAgent.ParseAdd("Watt-Studio/2.0 (+https://github.com/doudar/Watt-Studio)");
+                request.Version = System.Net.HttpVersion.Version20;
+            }
             using var response = await http.SendAsync(request, token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return old;
             var bytes = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
             var result = Decode(bytes);
             old?.Dispose();
             var cache = response.Headers.CacheControl;
-            if (cache?.NoStore != true && cache?.NoCache != true)
+            if (directory != null && path != null && cache?.NoStore != true && cache?.NoCache != true)
             {
                 var ttl = cache?.MaxAge ?? (response.Content.Headers.Expires - DateTimeOffset.UtcNow) ?? TimeSpan.FromDays(7);
                 try
@@ -109,7 +114,9 @@ sealed partial class TrackView
         {
             await Task.Delay(240, token);
             if (!showMap) return;
-            var image = await Task.Run(() => Provider.Get(tile, token), token);
+            var image = OperatingSystem.IsBrowser()
+                ? await Provider.Get(tile, token)
+                : await Task.Run(() => Provider.Get(tile, token), token);
             if (token.IsCancellationRequested) { image?.Dispose(); return; }
             tiles[tile] = image;
             InvalidateVisual();

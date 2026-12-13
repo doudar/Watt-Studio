@@ -41,7 +41,7 @@ sealed partial class TrackView : Control
             if (!state.IsLeftButtonPressed) return;
             if (ShowMap && Credit.Contains(e.GetPosition(this)))
             {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://www.openstreetmap.org/copyright") { UseShellExecute = true }); }
+                try { Dialogs.OpenPath("https://www.openstreetmap.org/copyright"); }
                 catch (System.ComponentModel.Win32Exception) { }
                 return;
             }
@@ -70,39 +70,51 @@ sealed partial class TrackView : Control
         markers.Clear(); ResetTiles(); fixes.Clear(); pan = default; zoom = 1; hover = null; lines = [];
         InvalidateVisual();
         if (study == null || base.Bounds.Width < 50 || base.Bounds.Height < 50) return;
-        var points = study.Tracks.SelectMany(t => t.Skip(first).Take(end - first)).OfType<Location>().ToList();
-        if (points.Count == 0) return;
-        var origin = points[0].Lon;
-        var projected = points.Select(p => Project(p, origin)).ToArray();
-        var bounds = new Rect(new Point(projected.Min(p => p.X), projected.Min(p => p.Y)),
-                              new Point(projected.Max(p => p.X), projected.Max(p => p.Y)));
+        // Reuse the hit-test list while fitting. Large browser imports should
+        // not need two more copies of every coordinate just to find bounds.
+        double origin = 0, minX = double.PositiveInfinity, minY = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
+        for (int i = 0; i < study.Tracks.Length; i++)
+            for (int j = first; j < end; j++)
+            {
+                if (study.Tracks[i][j] is not Location location) continue;
+                if (fixes.Count == 0) origin = location.Lon;
+                var point = Project(location, origin);
+                fixes.Add((i, j, point));
+                minX = Math.Min(minX, point.X); maxX = Math.Max(maxX, point.X);
+                minY = Math.Min(minY, point.Y); maxY = Math.Max(maxY, point.Y);
+            }
+        if (fixes.Count == 0) return;
+        var bounds = new Rect(new Point(minX, minY), new Point(maxX, maxY));
         scale = Math.Min(Math.Max(64, base.Bounds.Width - 76) / Math.Max(bounds.Width, 100 / Earth),
                          Math.Max(64, base.Bounds.Height - 76) / Math.Max(bounds.Height, 100 / Earth));
         scale = Math.Max(128, scale);
         mid = new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         lines = new Geometry[study.Tracks.Length];
+        int next = 0;
         for (int i = 0; i < lines.Length; i++)
         {
             var shape = new StreamGeometry();
-            int previous = -100, seg = -1, begin = fixes.Count;
+            int previous = -100, seg = -1, begin = next;
             using (var ctx = shape.Open())
             {
-                for (int j = first; j < end; j++)
+                while (next < fixes.Count && fixes[next].source == i)
                 {
-                    if (study.Tracks[i][j] is not Location p) continue;
-                    Point pos = Center + (Project(p, origin) - mid) * scale;
-                    fixes.Add((i, j, pos));
-                    if (p.Segment != seg || j - previous > 30)
+                    var (_, j, point) = fixes[next];
+                    int segment = study.Tracks[i][j]!.Value.Segment;
+                    Point pos = Center + (point - mid) * scale;
+                    fixes[next++] = (i, j, pos);
+                    if (segment != seg || j - previous > 30)
                     {
                         if (previous >= 0) ctx.EndFigure(false);
                         ctx.BeginFigure(pos, false);
                     }
                     else ctx.LineTo(pos);
-                    previous = j; seg = p.Segment;
+                    previous = j; seg = segment;
                 }
                 if (previous >= 0) ctx.EndFigure(false);
             }
-            if (fixes.Count > begin) markers.Add((i, fixes[begin].at, fixes[^1].at));
+            if (next > begin) markers.Add((i, fixes[begin].at, fixes[next - 1].at));
             lines[i] = shape;
         }
     }

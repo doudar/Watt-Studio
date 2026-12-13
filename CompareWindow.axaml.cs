@@ -1,11 +1,13 @@
 using Palette = WattStudio.Theme;
+#if !BROWSER
 using Avalonia.Platform.Storage;
+#endif
 using Avalonia.Data;
 using static WattStudio.Theme;
 
 namespace WattStudio;
 
-public partial class CompareWindow : Window
+public partial class CompareWindow : StudioWindow
 {
     readonly List<Activity> sources = [];
     readonly FieldVisibility visibility = new();
@@ -26,14 +28,25 @@ public partial class CompareWindow : Window
     {
         InitializeComponent();
         Graph.Changed = Refresh;
+#if !BROWSER
+        DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, FileDrop);
+#endif
         SizeChanged += (_, _) => TableScroll.MaxHeight = Math.Clamp(Bounds.Height - 515, 118, 295);
         Rebuild();
     }
+    async void AddClick(object? sender, RoutedEventArgs e)
+    {
+        try { await Import(await Pick(this)); }
+        catch (Exception ex) { await Dialogs.Alert(this, "Could not open files", ex.Message); }
+    }
+#if BROWSER
+    internal static Task<string[]> Pick(StudioWindow window) =>
+        Dialogs.Open(window, "Choose activities to compare", ["*.fit", "*.gpx", "*.csv", "*.jsonl", "*.zip"], multiple: true);
+#else
     internal static Task<string[]> Pick(Window window) =>
         Dialogs.Open(window, "Choose activities to compare", ["*.fit", "*.gpx", "*.csv"], multiple: true);
-    async void AddClick(object? sender, RoutedEventArgs e) => await Import(await Pick(this));
     void DragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = !busy && e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -45,47 +58,79 @@ public partial class CompareWindow : Window
         if (e.DataTransfer.TryGetFiles() is { } files)
             await Import(files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray());
     }
+#endif
     internal async Task Import(string[] paths)
     {
-        if (busy || paths.Length == 0) return;
-        busy = true;
+        if (paths.Length == 0) return;
+#if BROWSER
+        try { await ImportFiles(paths); }
+        finally { BrowserFiles.Cleanup(paths); }
+#else
+        await ImportFiles(paths);
+#endif
+    }
+    async Task ImportFiles(string[] paths)
+    {
+        if (busy) { Warn("Please wait for the current comparison to finish loading."); return; }
+        SetBusy(true);
         List<string> issues = [];
-        int before = sources.Count;
-        IsEnabled = false;
+        List<Activity> additions = [];
         try
         {
             foreach (string path in paths)
             {
                 CountText.Text = "Reading " + Path.GetFileName(path);
                 CountText.TextTrimming = TextTrimming.CharacterEllipsis;
-                if (sources.Count >= 8) { issues.Add("Eight sources are already loaded."); break; }
+                if (sources.Count + additions.Count >= 8) { issues.Add("Eight sources are already loaded."); break; }
                 try
                 {
-                    var incoming = await Task.Run(() => ActivityImport.Read(path));
-                    if (incoming.Length + sources.Count > 8) throw new InvalidDataException("This file would exceed eight sources.");
-                    foreach (var item in incoming)
-                    {
-                        string original = item.Name;
-                        int n = 2;
-                        while (sources.Any(s => s.Name == item.Name)) item.Name = original + " (" + (n++) + ")";
-                        sources.Add(item);
-                    }
+                    var incoming = await ComputeAsync(() => ActivityImport.Read(path));
+                    if (incoming.Length + sources.Count + additions.Count > 8)
+                        throw new InvalidDataException("This file would exceed eight sources.");
+                    additions.AddRange(incoming);
                 }
                 catch (Exception ex) { issues.Add(Path.GetFileName(path) + " — " + ex.Message); }
             }
-            if (sources.Count > before)
-            {
-                var suggested = Comparison.Suggest(sources);
-                if (before == 0 || suggested == Alignment.Points || (mode == Alignment.Clock && suggested != mode))
-                {
-                    if (suggested != mode) foreach (var a in sources) a.Shift = 0;
-                    mode = suggested;
-                }
-                Rebuild();
-            }
+            AddActivities(additions);
         }
-        finally { busy = false; IsEnabled = true; CountText.Text = $"Activities   ·   {sources.Count}"; }
+        finally { SetBusy(false); CountText.Text = $"Activities   ·   {sources.Count}"; }
         if (issues.Count > 0 && IsVisible) await Dialogs.Alert(this, "Files skipped", string.Join("\n", issues));
+    }
+    void SetBusy(bool value)
+    {
+        busy = value;
+        IsEnabled = !value;
+#if BROWSER
+        CanClose = !value;
+#endif
+    }
+    static async Task<T> ComputeAsync<T>(Func<T> compute)
+    {
+        if (!OperatingSystem.IsBrowser()) return await Task.Run(compute);
+        // Let the single-threaded browser update the loading status between files.
+        await Task.Delay(16);
+        return compute();
+    }
+    internal void AddActivities(IEnumerable<Activity> activities)
+    {
+        var additions = activities.ToArray();
+        if (additions.Length == 0) return;
+        int before = sources.Count;
+        if (before + additions.Length > 8) throw new InvalidDataException("Choose at most eight sources.");
+        foreach (var activity in additions)
+        {
+            string name = activity.Name;
+            for (int n = 2; sources.Any(s => s.Name == name); n++) name = $"{activity.Name} ({n})";
+            // Share immutable samples; display names and offsets belong to this comparison.
+            sources.Add(activity.Duplicate(name));
+        }
+        var suggested = Comparison.Suggest(sources);
+        if (before == 0 || suggested == Alignment.Points || (mode == Alignment.Clock && suggested != mode))
+        {
+            if (suggested != mode) foreach (var a in sources) a.Shift = 0;
+            mode = suggested;
+        }
+        Rebuild();
     }
     void Rebuild()
     {
@@ -120,6 +165,14 @@ public partial class CompareWindow : Window
         Map.ShowMap = MapToggle.IsChecked == true;
         Refresh();
     }
+    // The browser's bundled font has no triangle glyph. Draw the same arrow on every OS.
+    static DockPanel Dropdown(TextBlock caption)
+    {
+        var icon = new PathIcon { Width = 9, Height = 5, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(7, 0, 0, 0), Data = StreamGeometry.Parse("M0 0 L9 0 L4.5 5 Z") };
+        DockPanel.SetDock(icon, Dock.Right);
+        return new DockPanel { Children = { icon, caption } };
+    }
     void Draw()
     {
         CountText.Text = $"Activities   ·   {sources.Count}";
@@ -127,11 +180,11 @@ public partial class CompareWindow : Window
         DetailsButton.IsEnabled = sources.Any(a => a.Details.Count > 0) || Choices.Any(m => m.Developer);
         AddButton.IsEnabled = sources.Count < 8;
         Align.IsEnabled = any;
-        Align.Content = mode switch { Alignment.Clock => "Align by UTC clock   ▾", Alignment.Elapsed => "Align activity starts   ▾", _ => "Align by point order   ▾" };
+        Align.Content = Dropdown(new TextBlock { Text = mode switch { Alignment.Clock => "Align by UTC clock", Alignment.Elapsed => "Align activity starts", _ => "Align by point order" } });
         AlignHint.Text = mode switch { Alignment.Clock => "Actual timestamps · one-second bins", Alignment.Elapsed => "First samples aligned at 00:00", _ => "One row per point. Time is not aligned." };
         FieldsButton.IsEnabled = AllFields.Any();
         SelectMetric.IsEnabled = Choices.Length > 0;
-        SelectMetric.Content = new TextBlock { Text = SelectMetric.IsEnabled ? metric + "   ▾" : "Choose fields", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 238 };
+        SelectMetric.Content = SelectMetric.IsEnabled ? Dropdown(new TextBlock { Text = metric.ToString(), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 222 }) : "Choose fields";
         ToolTip.SetTip(SelectMetric, metric.ToString());
         reference = AvailableReference();
         data = any ? Comparison.Build(sources, metric, mode, reference, visibility) : null;
@@ -227,8 +280,8 @@ public partial class CompareWindow : Window
             string title = field?.ToString() ?? (hidden ? "Hidden" : "Choose a field");
             if (field == Metric.Distance && a.DerivedDistance) title = "Distance from GPS (km)";
             button.IsEnabled = visibility.Visible(a.Name, metric) && (options.Count > 0 || a.Mapping.ContainsKey(metric));
-            var fieldLabel = Label(button.IsEnabled ? title + "  ▾" : hidden ? "Hidden" : "No compatible field", Text, 12);
-            button.Content = fieldLabel;
+            var fieldLabel = Label(button.IsEnabled ? title : hidden ? "Hidden" : "No compatible field", Text, 12);
+            button.Content = button.IsEnabled ? Dropdown(fieldLabel) : fieldLabel;
             ToolTip.SetTip(button, title + " · Match an alternative field with the same unit");
             button.Click += (_, _) => Menu(button, options.Select(m => (m.ToString(), (Action)(() => { a.Mapping[metric] = m; Draw(); })))
                 .Append(("Reset field match", () => { a.Mapping.Remove(metric); Draw(); }
@@ -270,12 +323,11 @@ public partial class CompareWindow : Window
         if (data == null || sources.Count < 2 || mode == Alignment.Points || metric == Metric.Gps)
         { Warn("Choose a timed signal such as power, cadence or heart rate in at least two files."); return; }
         int[] prior = sources.Select(a => a.Shift).ToArray();
-        IsEnabled = false;
-        busy = true;
+        SetBusy(true);
         try
         {
             var chart = data.Chart;
-            int?[] suggested = await Task.Run(() => Enumerable.Range(0, sources.Count)
+            int?[] suggested = await ComputeAsync(() => Enumerable.Range(0, sources.Count)
                 .Select(i => i == reference ? 0 : SignalMatch.Estimate(chart, reference, i)).ToArray());
             for (int i = 0; i < sources.Count; i++)
                 if (suggested[i] is int delta) sources[i].Shift = Math.Clamp(prior[i] + delta, -86400, 86400);
@@ -289,7 +341,7 @@ public partial class CompareWindow : Window
             for (int i = 0; i < sources.Count; i++) sources[i].Shift = prior[i];
             Draw(); Warn(ex.Message);
         }
-        finally { IsEnabled = true; busy = false; }
+        finally { SetBusy(false); }
     }
     void AlignmentClick(object? sender, RoutedEventArgs e)
     {
@@ -336,10 +388,17 @@ public partial class CompareWindow : Window
         if (data == null) return;
         string? path = await Dialogs.Save(this, "Export comparison", "Watt-Studio comparison.csv", "*.csv");
         if (path == null) return;
-        try { data.Export(path, Graph.Bounds.first, Graph.Bounds.end); } catch (Exception ex) { Warn(ex.Message); }
+        try
+        {
+            data.Export(path, Graph.Bounds.first, Graph.Bounds.end);
+#if BROWSER
+            BrowserFiles.Download(path);
+#endif
+        }
+        catch (Exception ex) { Warn(ex.Message); }
     }
     async void DetailsClick(object? sender, RoutedEventArgs e) => await FieldDetails().ShowDialog(this);
-    Window FieldDetails()
+    StudioWindow FieldDetails()
     {
         var properties = new List<string[]>();
         foreach (var m in Choices.Where(x => x.Developer))
@@ -378,7 +437,7 @@ public partial class CompareWindow : Window
                 Header = i == 0 ? "Source or field" : $"{i} · {sources[i - 1].Name}",
                 Binding = new Binding($"[{i}]"), Width = DataGridLength.Auto, MinWidth = 150, MaxWidth = 420
             });
-        return new Window
+        return new StudioWindow
         {
             Title = "Source & developer fields  ·  Full activities", Content = grid, Width = 920, Height = 510,
             MinWidth = 480, MinHeight = 300, WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -407,7 +466,7 @@ public partial class CompareWindow : Window
         int visible = data?.Fields.Count(f => f != null) ?? 0;
         Delta.IsEnabled = visible > 1;
         BaseView.Foreground = !Graph.Difference ? Mint : Sub; Delta.Foreground = Graph.Difference ? Mint : Sub;
-        SmoothButton.Content = Graph.Smoothing + (mode == Alignment.Points ? " pts" : " s") + "   ▾";
+        SmoothButton.Content = Dropdown(new TextBlock { Text = Graph.Smoothing + (mode == Alignment.Points ? " pts" : " s") });
         SmoothButton.IsEnabled = !Route;
         Map.IsVisible = Route;
         MapToggle.IsVisible = Route;

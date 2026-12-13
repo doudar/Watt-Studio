@@ -77,7 +77,10 @@ sealed class Recorder : IDisposable
     }
     static StreamWriter Writer(string path) => new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(true));
     public void Receive(Meter meter, int watts) => Receive(meter, new TelemetryFrame { Values = { [Metric.Power] = watts } });
-    public void Receive(Meter meter, TelemetryFrame frame)
+    public void Receive(Meter meter, TelemetryFrame frame) => ReceiveAt(meter, frame, 0);
+    // Web Bluetooth callbacks can precede the UI's next drain by several seconds
+    // on a throttled tab. Preserve the relative packet time for aligned and raw logs.
+    internal void ReceiveAt(Meter meter, TelemetryFrame frame, double ageMilliseconds)
     {
         lock (gate)
         {
@@ -86,9 +89,12 @@ sealed class Recorder : IDisposable
                 frame.Values[Ride.Latitude] = fix.Lat;
                 frame.Values[Ride.Longitude] = fix.Lon;
             }
-            meter.Update(frame, Stopwatch.GetTimestamp());
+            long stamp = Stopwatch.GetTimestamp();
+            if (ageMilliseconds > 0)
+                stamp = Math.Max(epoch, stamp - (long)(ageMilliseconds * Stopwatch.Frequency / 1000));
+            meter.Update(frame, stamp);
             int i = Array.IndexOf(channels, meter);
-            if (i >= 0) pending.Enqueue((i, Seconds, frame));
+            if (i >= 0) pending.Enqueue((i, Stopwatch.GetElapsedTime(epoch, stamp).TotalSeconds, frame));
         }
     }
     public void Simulate(int sec)

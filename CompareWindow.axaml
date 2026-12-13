@@ -1,7 +1,7 @@
-<Window x:Class="WattStudio.CompareWindow" xmlns="https://github.com/avaloniaui"
+<local:StudioWindow x:Class="WattStudio.CompareWindow" xmlns="https://github.com/avaloniaui"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WattStudio"
- x:CompileBindings="False" Title="Watt-Studio  ·  Activity comparison" Width="1250" Height="820" MinWidth="1000" MinHeight="660"
- WindowStartupLocation="CenterOwner" DragDrop.AllowDrop="True">
+ x:CompileBindings="False" Title="Watt-Studio  ·  Activity comparison" Width="1250" Height="820" MinWidth="970" MinHeight="630"
+ WindowStartupLocation="CenterOwner">
  <DockPanel Background="{StaticResource Workspace}">
   <Border DockPanel.Dock="Top" Background="{StaticResource Aluminium}" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="18,11">
    <DockPanel>
@@ -69,4 +69,4 @@
    </Grid>
   </Grid>
  </DockPanel>
-</Window>
+</local:StudioWindow>

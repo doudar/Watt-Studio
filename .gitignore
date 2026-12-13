@@ -5,6 +5,7 @@ publish/
 artifacts/
 .vs/
 .idea/
+node_modules/
 *.user
 *.suo
 *.exe
