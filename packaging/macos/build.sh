@@ -26,7 +26,10 @@ resources=$app/Contents/Resources
 icons=$temp/Watt-Studio.iconset
 mkdir -p "$macos" "$resources" "$icons"
 ditto artifacts/publish "$macos"
-chmod 0755 "$macos/Watt-Studio" "$macos/sensors/watt-sensors"
+# MacOS is a nested-code location. Keep only Mach-O files there. The .NET
+# assemblies live in the app host and the helper needs its own data tree.
+mv "$macos/sensors" "$resources/sensors"
+chmod 0755 "$macos/Watt-Studio" "$resources/sensors/watt-sensors"
 cp LICENSE "$resources/LICENSE"
 ditto Notices "$resources/Notices"
 
@@ -63,21 +66,25 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint "$app/Contents/Info.plist"
 
-# Sign native libraries and helpers inside out. Managed assemblies and data
-# are sealed by the enclosing app. Ad-hoc signing requires no Apple identity.
-find "$macos" -depth -type f -print0 > "$temp/native-candidates"
+# Sign native libraries and helpers inside out before sealing the app.
+find "$macos" "$resources/sensors" -depth -type f -print0 > "$temp/native-candidates"
 while IFS= read -r -d '' path; do
     [[ "$path" != "$macos/Watt-Studio" ]] || continue
     if [[ $(file -b "$path") == *Mach-O* ]]; then
         codesign --force --sign - --timestamp=none "$path"
     fi
 done < "$temp/native-candidates"
-find "$macos" -depth -type d -name '*.framework' -print0 > "$temp/frameworks"
+find "$resources/sensors" -depth -type d -name '*.framework' -print0 > "$temp/frameworks"
 while IFS= read -r -d '' framework; do
     codesign --force --sign - --timestamp=none "$framework"
 done < "$temp/frameworks"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
+
+# Check both executables again after bundling and signing.
+"$resources/sensors/watt-sensors" self-test
+mkdir "$temp/check"
+(cd "$temp/check" && "$macos/Watt-Studio" --self-test && grep -qx Passed test-result.txt)
 
 # A fixed application path keeps upgrades from relocating to a development copy.
 pkgbuild --analyze --root "$root" "$temp/components.plist"
@@ -86,7 +93,7 @@ pkgbuild --root "$root" --install-location /Applications \
     --component-plist "$temp/components.plist" --version "$version" \
     --identifier com.github.doudar.watt-studio.pkg "$temp/$package"
 pkgutil --payload-files "$temp/$package" > "$temp/manifest"
-for file in MacOS/Watt-Studio MacOS/sensors/watt-sensors Info.plist Resources/Watt-Studio.icns Resources/LICENSE; do
+for file in MacOS/Watt-Studio Resources/sensors/watt-sensors Info.plist Resources/Watt-Studio.icns Resources/LICENSE; do
     grep -Fqx "Watt-Studio.app/Contents/$file" "$temp/manifest" ||
         grep -Fqx "./Watt-Studio.app/Contents/$file" "$temp/manifest"
 done

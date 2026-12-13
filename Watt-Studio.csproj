@@ -5,8 +5,8 @@
     <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win-'))">net9.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <SelfContained>true</SelfContained>
-    <PublishSingleFile Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishSingleFile Condition="$(RuntimeIdentifier.StartsWith('win-')) or $(RuntimeIdentifier.StartsWith('osx-'))">true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
     <Nullable>enable</Nullable>
