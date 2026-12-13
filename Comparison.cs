@@ -23,7 +23,15 @@ sealed class Comparison
         if (sources.Any(a => !a.Timed)) return Alignment.Points;
         return sources.Max(a => a.End) - sources.Min(a => a.Start) <= 604800 && sources.Max(a => a.Start) <= sources.Min(a => a.End) ? Alignment.Clock : Alignment.Elapsed;
     }
-    public static Comparison Build(IReadOnlyList<Activity> sources, Metric metric, Alignment mode, int reference)
+    public static Metric? VisibleField(Activity source, Metric metric, FieldVisibility? visibility)
+    {
+        // A manual match cannot reveal a hidden channel through a visible alias,
+        // nor override a hidden source for the selected comparison.
+        if (visibility?.Visible(source.Name, metric) == false) return null;
+        var field = source.Field(metric);
+        return field != null && visibility?.Visible(source.Name, field) != false ? field : null;
+    }
+    public static Comparison Build(IReadOnlyList<Activity> sources, Metric metric, Alignment mode, int reference, FieldVisibility? visibility = null)
     {
         bool index = mode == Alignment.Points;
         if (!index && sources.Any(a => !a.Timed)) throw new InvalidDataException("At least one file has missing timestamps. Use point order.");
@@ -36,6 +44,7 @@ sealed class Comparison
         var labels = sources.Select(a => a.Name).ToArray();
         var chart = new Ride(labels, mode == Alignment.Clock ? DateTimeOffset.FromUnixTimeSeconds(first) : DateTimeOffset.UnixEpoch);
         bool gps = metric == Metric.Gps;
+        var fields = new Metric?[count];
         var tracks = new Location?[count][];
         for (int i = 0; i < length; i++)
         {
@@ -44,9 +53,10 @@ sealed class Comparison
         for (int col = 0; col < count; col++)
         {
             var a = sources[col];
-            var key = a.Field(metric);
+            var key = VisibleField(a, metric, visibility);
             if (gps) tracks[col] = new Location?[length];
             if (key == null) continue;
+            fields[col] = key;
             int prior = -1, n = 0;
             for (int j = 0; j < a.Points.Count; j++)
             {
@@ -70,19 +80,42 @@ sealed class Comparison
                 if (tracks[reference][i] is Location r)
                     for (int col = 0; col < count; col++)
                         if (tracks[col][i] is Location l) chart.Rows[i][col] = Location.Metres(l, r);
-        return new Comparison { Chart = chart, Tracks = tracks, Mode = mode, Metric = metric, Labels = labels, Fields = sources.Select(s => s.Field(metric)).ToArray(), Reference = reference, Origin = first };
+        return new Comparison { Chart = chart, Tracks = tracks, Mode = mode, Metric = metric, Labels = labels, Fields = fields, Reference = reference, Origin = first };
+    }
+    // Compare paths between coincident endpoints. Keep intermediate fixes at
+    // each source's own sampling rate, and never join separate GPS segments.
+    public double DistanceDelta(int source, int start, int end)
+    {
+        bool Paired(int i) => Tracks[source][i].HasValue && Tracks[Reference][i].HasValue;
+        while (start < end && !Paired(start)) start++;
+        while (start < end && !Paired(end - 1)) end--;
+        if (end - start < 2) return double.NaN;
+        double Length(Location?[] fixes)
+        {
+            double metres = 0;
+            Location previous = fixes[start]!.Value;
+            for (int i = start + 1; i < end; i++)
+            {
+                if (fixes[i] is not Location next) continue;
+                if (previous.Segment == next.Segment) metres += Location.Metres(previous, next);
+                previous = next;
+            }
+            return metres;
+        }
+        return Length(Tracks[source]) - Length(Tracks[Reference]);
     }
     public void Export(string path, int start, int end)
     {
         using var file = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));
         bool map = Metric == Metric.Gps;
-        var headers = Labels.SelectMany((name, i) => map ? new[] { name + " Latitude", name + " Longitude", name + " Separation (m)" } : new[] { name + " " + (Fields[i] ?? Metric) });
+        var columns = Enumerable.Range(0, Labels.Length).Where(i => Fields[i] != null).ToArray();
+        var headers = columns.SelectMany(i => map ? new[] { Labels[i] + " Latitude", Labels[i] + " Longitude", Labels[i] + " Separation (m)" } : new[] { Labels[i] + " " + Fields[i] });
         file.WriteLine((Mode == Alignment.Clock ? "UTC" : Mode == Alignment.Points ? "Point" : "Seconds") + "," + string.Join(",", headers.Select(Ride.Field)));
         static string Value(double? n) => n.HasValue && double.IsFinite(n.Value) ? n.Value.ToString("0.########", CultureInfo.InvariantCulture) : "";
         for (int i = start; i < end; i++)
         {
             file.Write(Mode == Alignment.Clock ? Ride.Stamp(Chart.Start.AddSeconds(i)) : (Origin + i + (Mode == Alignment.Points ? 1 : 0)).ToString(CultureInfo.InvariantCulture));
-            for (int j = 0; j < Labels.Length; j++)
+            foreach (int j in columns)
             {
                 if (map) file.Write("," + Value(Tracks[j][i]?.Lat) + "," + Value(Tracks[j][i]?.Lon));
                 file.Write("," + Value(Chart.Rows[i][j]));

@@ -13,9 +13,12 @@ static class Theme
         b.Freeze();
         return b;
     }
-    public static readonly Brush[] Colors = new[] { "45DFC1", "FFA563", "A799FF", "66B8FF", "FF789B", "D6E46C", "EBA3FA", "E8EFF9" }.Select(Ink).Cast<Brush>().ToArray();
-    public static readonly Brush Text = Ink("EFF4FC"), Sub = Ink("A1B0C4"), Faint = Ink("8293AB"),
-        Grid = Ink("263344"), Mint = Colors[0], Panel = Ink("141E2D"), Field = Ink("0B121D");
+    public static readonly Brush[] Colors = new[] { "F55004", "386274", "147446", "8551AA", "AC2556", "A97605", "255CC3", "242421" }.Select(Ink).Cast<Brush>().ToArray();
+    public static readonly Brush Text = Ink("1A1A18"), Sub = Ink("595953"), Faint = Ink("64645E"),
+        Grid = Ink("C9C8C2"), Stripe = Ink("E3E2DD"), Panel = Ink("F8F7F4"), Field = Ink("FFFFFF"),
+        Accent = Ink("FF5405"), AccentText = Ink("A93600"), Mint = AccentText, Success = Ink("146641"), Warning = Ink("974300");
+    public static readonly Brush[] SeriesText = [AccentText, Colors[1], Success, Colors[3], Colors[4], Ink("855900"), Colors[6], Colors[7]];
+    public static readonly FontFamily Mono = new("Consolas");
     public static string Time(int s) => s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : $"{s / 60:00}:{s % 60:00}";
 }
 
@@ -27,8 +30,13 @@ class Plot : FrameworkElement
     public (int start, int end)? Selection;
     public (int first, int end) Bounds => Selection ?? (Span > 0 ? Math.Max(0, Data.Rows.Count - Span) : 0, Data.Rows.Count);
     public Action? Changed;
+    public Action<Plot, int?>? CursorMoved;
+    public int? LinkedTime;
     public Comparison? Study;
-    string Unit => Study?.Metric.Unit ?? "W";
+    public string LiveUnit = "W";
+    public bool[]? VisibleSeries;
+    bool Shown(int i) => VisibleSeries == null || i < VisibleSeries.Length && VisibleSeries[i];
+    string Unit => Study?.Metric.Unit ?? LiveUnit;
     string Tick(int t) => Study?.Tick(t) ?? Theme.Time(t);
     Point? pointer;
     int? anchor;
@@ -42,8 +50,14 @@ class Plot : FrameworkElement
     public Plot()
     {
         Cursor = Cursors.Cross;
-        MouseMove += (_, e) => { pointer = e.GetPosition(this); InvalidateVisual(); };
-        MouseLeave += (_, _) => { pointer = null; InvalidateVisual(); };
+        MouseMove += (_, e) =>
+        {
+            pointer = e.GetPosition(this);
+            LinkedTime = null;
+            CursorMoved?.Invoke(this, pointer.Value.X >= X1 && pointer.Value.X <= X2 ? At(pointer.Value.X) : null);
+            InvalidateVisual();
+        };
+        MouseLeave += (_, _) => { pointer = null; CursorMoved?.Invoke(this, null); InvalidateVisual(); };
         MouseLeftButtonDown += (_, e) =>
         {
             if (Data.Rows.Count < 2) return;
@@ -66,7 +80,7 @@ class Plot : FrameworkElement
         LostMouseCapture += (_, _) => { anchor = null; InvalidateVisual(); };
         MouseRightButtonDown += (_, _) => { Selection = null; Changed?.Invoke(); InvalidateVisual(); };
     }
-    static readonly Typeface font = new("Segoe UI");
+    static readonly Typeface font = new("Consolas");
     void Label(DrawingContext dc, string text, double x, double y, Brush brush, double align = 0, double max = 180)
     {
         var t = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, font, 12, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
@@ -75,18 +89,23 @@ class Plot : FrameworkElement
     }
 
     double[][] values = [];
-    (Ride, int, int, int, int, int, bool) cacheKey;
+    (Ride, int, int, int, int, int, bool, int, int) cacheKey;
     double high, low, step;
     void Compute()
     {
         var (first, end) = Bounds;
-        var key = (Data, first, end, Smoothing, Reference, Data.Names.Length, Difference);
+        int mask = 0;
+        for (int i = 0; i < Data.Names.Length; i++) if (Shown(i)) mask |= 1 << i;
+        int divisions = Math.Clamp((int)((Y2 - Y1) / 24), 2, 5);
+        var key = (Data, first, end, Smoothing, Reference, Data.Names.Length, Difference, mask, divisions);
         if (key == cacheKey) return;
         cacheKey = key;
         values = new double[Data.Names.Length][];
-        double hi = Study != null ? double.NegativeInfinity : Difference ? 10 : 100, lo = Study != null ? double.PositiveInfinity : Difference ? -10 : 0;
+        bool autoScale = Study != null || Unit != "W";
+        double hi = autoScale ? double.NegativeInfinity : Difference ? 10 : 100, lo = autoScale ? double.PositiveInfinity : Difference ? -10 : 0;
         for (int i = 0; i < values.Length; i++)
         {
+            if (!Shown(i)) continue;
             var line = values[i] = new double[end - first];
             double sum = 0;
             int count = 0;
@@ -106,13 +125,13 @@ class Plot : FrameworkElement
             }
         }
         if (!double.IsFinite(hi)) { hi = 1; lo = 0; }
-        if (Study != null && hi - lo < Math.Max(0.00001, Math.Abs(hi) * 1e-10))
+        if (autoScale && hi - lo < Math.Max(0.00001, Math.Abs(hi) * 1e-10))
         {
             double pad = Math.Max(0.001, Math.Abs(hi) * .02);
             lo -= pad; hi += pad;
         }
         if (Difference) { hi = Math.Max(Math.Abs(hi), Math.Abs(lo)); lo = -hi; }
-        double raw = (hi - lo) / 5;
+        double raw = (hi - lo) / divisions;
         double scale = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         step = new[] { 1.0, 2, 2.5, 4, 5, 10 }.First(v => v * scale >= raw) * scale;
         high = Math.Ceiling(hi / step) * step; low = Math.Floor(lo / step) * step;
@@ -124,7 +143,7 @@ class Plot : FrameworkElement
         Compute();
         var (first, end) = Bounds;
         double Y(double w) => Y2 - (w - low) * (Y2 - Y1) / (high - low);
-        var grid = new Pen(Theme.Grid, 1);
+        var grid = new Pen(Theme.Stripe, 1);
         for (double tick = low; tick <= high + step / 100; tick += step)
         {
             double y = Y(tick);
@@ -139,12 +158,11 @@ class Plot : FrameworkElement
         {
             int second = first + i * tickStride;
             double x = X(second);
-            dc.DrawLine(new Pen(Theme.Ink("1D2939"), 1), new(x, Y1), new(x, Y2));
             Label(dc, Tick(second), x, Y2 + 18, Theme.Faint, .5);
         }
         for (int i = values.Length - 1; i >= 0; i--)
         {
-            if (Difference && i == Reference) continue;
+            if (!Shown(i) || Difference && i == Reference) continue;
             var series = values[i];
             var g = new StreamGeometry();
             using (var ctx = g.Open())
@@ -165,27 +183,38 @@ class Plot : FrameworkElement
                 }
             }
             g.Freeze();
-            dc.DrawGeometry(null, new Pen(Theme.Colors[i], 1.95) { LineJoin = PenLineJoin.Round }, g);
+            dc.DrawGeometry(null, new Pen(Theme.Colors[i], 1.75) { LineJoin = PenLineJoin.Round }, g);
+        }
+        if (LinkedTime is int t && t >= first && t < end)
+        {
+            double linkedX = X(t);
+            dc.DrawLine(new Pen(Theme.Text, 1), new(linkedX, Y1), new(linkedX, Y2));
+            for (int i = 0; i < values.Length; i++)
+                if (Shown(i) && (!Difference || i != Reference) && double.IsFinite(values[i][t - first]))
+                    dc.DrawEllipse(Theme.Colors[i], new Pen(Theme.Field, 1.5), new(linkedX, Y(values[i][t - first])), 4, 4);
         }
         if (pointer is not Point m || end == first || m.X < X1 - 5 || m.X > X2 + 5 || m.Y > Y2 + 5) return;
         int pick = At(m.X);
         double px = X(pick);
         if (anchor is int a)
         {
-            dc.DrawRectangle(Theme.Ink("3345DFC1"), new Pen(Theme.Mint, 1), new Rect(new Point(px, Y1), new Point(X(a), Y2)));
+            dc.DrawRectangle(Theme.Ink("23FF5405"), new Pen(Theme.Accent, 1), new Rect(new Point(px, Y1), new Point(X(a), Y2)));
             return;
         }
-        dc.DrawLine(new Pen(Theme.Sub, 1) { DashStyle = DashStyles.Dash }, new(px, Y1), new(px, Y2));
-        double left = px + 245 > X2 ? px - 235 : px + 14;
-        double top = Y1 + 3, height = 36 + values.Length * 21;
-        dc.DrawRoundedRectangle(Theme.Ink("F509101B"), grid, new Rect(left, top, 220, height), 7, 7);
+        dc.DrawLine(new Pen(Theme.Text, 1), new(px, Y1), new(px, Y2));
+        double left = Math.Max(0, px + 265 > X2 ? px - 252 : px + 14);
+        double top = 2, height = 32 + Enumerable.Range(0, values.Length).Count(Shown) * 19;
+        dc.DrawRoundedRectangle(Theme.Ink("FAFFFFFF"), new Pen(Theme.Grid, 1), new Rect(left, top, 240, height), 5, 5);
         Label(dc, Tick(pick), left + 12, top + 16, Theme.Text);
+        int row = 0;
         for (int i = 0; i < values.Length; i++)
         {
+            if (!Shown(i)) continue;
             double value = values[i][pick - first];
             if (!double.IsNaN(value)) dc.DrawEllipse(Theme.Colors[i], new Pen(Theme.Field, 1.5), new(px, Y(value)), 4, 4);
-            Label(dc, Data.Names[i], left + 12, top + 39 + i * 21, Theme.Colors[i], 0, 126);
-            Label(dc, double.IsNaN(value) ? "—" : value.ToString(Difference ? "+0.0##;-0.0##;0" : "0.###") + " " + Unit, left + 207, top + 39 + i * 21, Theme.Text, 1);
+            Label(dc, Data.Names[i], left + 12, top + 35 + row * 19, Theme.SeriesText[i], 0, 119);
+            Label(dc, double.IsNaN(value) ? "—" : value.ToString(Difference ? "+0.0##;-0.0##;0" : "0.###") + " " + Unit, left + 228, top + 35 + row * 19, Theme.Text, 1, 94);
+            row++;
         }
     }
 }

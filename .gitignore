@@ -33,3 +33,22 @@ scan-test.txt
 /developer.png
 /routes.png
 /roundtrip.csv
+
+# Additional local session and analysis artifacts
+Telemetry/
+Raw/
+/dashboard.png
+/analysis.png
+/fields.png
+/overrides.png
+/results.png
+/map-*.png
+/efforts.png
+/events.png
+/hidden-routes.png
+/agreement.png
+/scatter.png
+/sensor-details.png
+/visibility.json
+/report.html
+/analysis.html

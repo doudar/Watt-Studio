@@ -1,18 +1,30 @@
-# Watt-Studio 1.4
+# Watt-Studio 2.0
 
 **WATTS** stands for **W**attage **A**nalysis & **T**rainer **T**esting **S**tudio.
 
-Watt-Studio is a Windows recorder and activity analyzer for cycling and running. Record up to eight power sources, overlay their readings and measure the difference against a reference meter over any interval.
+Watt-Studio is a Windows recorder and activity analyzer for cycling and running. Record up to eight sensors, overlay their readings and measure the difference against a reference meter over any interval.
 
 ![Watt-Studio comparing three simulated power meters](docs/dashboard.png)
 
 ## Get started
 
-Use 64-bit Windows 10 (version 2004 or later) or Windows 11. [Build from source](#building-from-source) and launch `Watt-Studio.exe`. The published app includes its runtime. Select **Try demo** to explore the graphs without any hardware.
+Use 64-bit Windows 10 (version 2004 or later) or Windows 11. [Build from source](#building-from-source) and launch `Watt-Studio.exe`. The published app includes its runtime. Select **Try a demo ride** to explore the graphs without any hardware.
+
+## Configure the dashboard
+
+Open **Fields** above the cards to choose channels globally, or **Fields** on a sensor to override individual settings. Hidden data continues recording. Choose a chart title to focus the comparison table on that metric. **Details** shows the live sample age, rate, longest gap and notification bytes. Field presets include source exceptions, so use consistent sensor names between tests.
+
+![Sensor-specific display rules](docs/overrides.png)
+
+Choose **Analyze recording** after saving a test. For imported data choose **Analysis** in the comparison window. Select a time range and reference to investigate agreement, dropouts, isolated spikes, drift and peak efforts. Save findings to CSV or a printable HTML report.
+
+![Test summary for simulated data](docs/results.png)
+
+See the [testing guide and 50 ranked features](docs/Testing.md) for a walkthrough, shortcuts, calculations and limits.
 
 ## Compare FIT, GPX and Watt-Studio recordings
 
-Choose **Import FIT / GPX** on the welcome screen or **Compare files** in the header. Select multiple files at once or use **Add files**. You can also drop files into the comparison window. All processing and GPS drawing happen locally.
+Choose **Choose files…** on the welcome screen or **Compare files** in the header. Select multiple files at once or use **Add files**. You can also drop files into the comparison window. Analysis and track drawing work offline. An optional online street layer is available.
 
 ![Running power comparison with two simulated recordings](docs/activities.png)
 
@@ -44,7 +56,7 @@ For Polar, COROS, Garmin and Wahoo watches, choose an activity export containing
 
 ![Offline track overlay of simulated recordings](docs/routes.png)
 
-Choose **GPS tracks** to overlay the courses. Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for the paired positions. **Separation** charts the distance between corresponding fixes. Select an interval on this chart and return to **Tracks** to inspect the route segment. On untimed tracks, separation compares point order only.
+Choose **GPS tracks** to overlay the courses. Use the checkboxes to show or hide individual tracks. The **OpenStreetMap** toggle requests street tiles for the visible area, which reveals the approximate location and your IP address to the tile provider. Tiles are cached locally. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for the paired positions. **Separation** charts the distance between corresponding fixes. Select an interval on this chart and return to **Tracks** to inspect the route segment. On untimed tracks, separation compares point order only.
 
 ### File limits
 
@@ -57,10 +69,10 @@ Finish any recording and close the old app before connecting the same meters. Wa
 ## First ride
 
 1. Wake the power meters by turning the cranks. For DirCon, connect the PC and trainer to the same local network.
-2. Click **Add meter** and choose a device. If a Bluetooth meter is missing, enable **Show other BLE devices**. For manual DirCon, enter the hostname or IP and the advertised TCP port. The default is 8081. Give each device a short display name if desired.
+2. Click **Add sensor** and choose a device. If a Bluetooth meter is missing, enable **Show other BLE devices**. For manual DirCon, enter the hostname or IP and the advertised TCP port. The default is 8081. Give each device a short display name if desired.
 3. Repeat for up to eight sources. For ANT+, click **Scan ANT+** and select a meter by device number. You can compare one device over several transports, subject to device limits. If another app has the only available Bluetooth connection, disconnect it first. Hover over a meter's status for details.
 4. Check that the meters are live and click **Record**. This starts a fresh timeline for all meters. **Stop & save** ends recording and opens review. **New ride** returns to live preview.
-5. Click **Open CSV** to revisit a session. **Try demo** from the welcome screen creates a three-meter simulation. Demo recordings are marked separately.
+5. Click **Open CSV** to revisit a session. **Try a demo ride** from the welcome screen creates a three-meter simulation. Demo recordings are marked separately.
 
 ## Receivers
 
@@ -68,9 +80,9 @@ Finish any recording and close the old app before connecting the same meters. Wa
 
 **Changing Bluetooth receivers**. Finish recording and remove live BLE meters first. Have a wired keyboard or mouse available. Choosing **Switch** prompts for administrator permission and confirmation. This changes the Windows device configuration and disconnects Bluetooth peripherals across applications. Watt-Studio disables the previous radio and enables the selected one. If it starts, choose **Keep receiver** within 25 seconds to leave the new radio enabled and the previous one disabled. On failure, cancellation after switching or timeout, the app attempts to disable the selected radio and re-enable the previous one. A driver error or restart requirement can prevent the change or recovery. If necessary, re-enable the original radio under Bluetooth in Device Manager. Selecting a receiver does not install drivers.
 
-**ANT+**. Plug in a Garmin/Dynastream ANT USB Stick 2 (0FCF:1008) or ANT USB-m (0FCF:1009) with the 64-bit libusb0 driver. Close other software using the stick. From **Add meter**, choose **Scan ANT+**. The app opens the first compatible stick and shares its continuous receive scan across ANT+ meters. The receiver is released after closing the picker and removing the last ANT+ meter. You can record BLE, ANT+ and DirCon together.
+**ANT+**. Plug in a Garmin/Dynastream ANT USB Stick 2 (0FCF:1008) or ANT USB-m (0FCF:1009) with the 64-bit libusb0 driver. Close other software using the stick. From **Add sensor**, choose **Scan ANT+**. The app opens the first compatible stick and shares its continuous receive scan across ANT+ meters. The receiver is released after closing the picker and removing the last ANT+ meter. You can record BLE, ANT+ and DirCon together.
 
-Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torque (18). Torque-derived watts use changes in accumulated torque and period. The first torque message establishes a baseline. FE-C trainers use instantaneous watts on page 25. A device sending both profiles may appear twice. Other profiles, including crank torque frequency alone, are unsupported. As with BLE, quiet periods may leave gaps. ANT+ mode sends no calibration or resistance instructions to the sensors.
+Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torque (18). Torque-derived watts use changes in accumulated torque and period. The first torque message establishes a baseline. FE-C trainers use instantaneous watts on page 25. A device sending both profiles may appear twice. Additional profiles include heart rate, speed, cadence and combined speed/cadence. Crank torque frequency alone is unsupported. As with BLE, quiet periods may leave gaps. ANT+ mode sends no calibration or resistance instructions to the sensors.
 
 ## Reading the chart
 
@@ -83,13 +95,15 @@ Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torqu
 
 ## Files
 
-**Recordings folder** opens Documents\Watt-Studio\Recordings. Each ride writes two CSV files with matching names. The main CSV stores UTC, elapsed seconds and one column per meter. Multiple samples in one second are averaged. Missing values are blank. A measured zero remains zero. The last bin can be partial. **Export CSV** saves the current visible range, preserving original timestamps.
+**Recordings folder** opens Documents\Watt-Studio\Recordings. Keep the session files and subfolders together. The main CSV stores UTC, elapsed seconds and one column per meter. Multiple samples in one second are averaged. Missing values are blank. A measured zero remains zero. The last bin can be partial. **Export CSV** saves the current visible range, preserving original timestamps.
 
-The Raw subfolder stores each individual power reading with UTC, elapsed milliseconds and a meter number. Number 1 is the first power column in the main CSV, number 2 the second, and so on. Open the main CSV in Watt-Studio. The raw file is for external analysis.
+The Telemetry subfolder holds a corresponding JSONL file with all other one-second measurements, units and sensor details, including hidden fields. Reopening the original CSV automatically reads the matching telemetry. If this file is absent, only the original power columns are available. Use **Export CSV** for a standalone table of all recorded fields or a power-only file. Only the power-only format and original session CSVs are suitable for opening as native recordings.
+
+The Raw subfolder includes a packet CSV of sensor payload bytes and any individual RR intervals. Another CSV stores each individual power reading with UTC, elapsed milliseconds and a meter number. Number 1 is the first power column in the main CSV, number 2 the second, and so on. Open the main CSV in Watt-Studio. The raw file is for external analysis.
 
 ## Connections
 
-Watt-Studio subscribes to Cycling Power Measurement (1818 / 2A63), falling back to FTMS Indoor Bike Data (1826 / 2AD2). It does not send trainer control commands. Some FTMS devices omit instantaneous power. The app retries dropped connections. Windows discovery uses BLE advertisements and DNS-SD for _wahoo-fitness-tnp._tcp on the local network.
+Watt-Studio can subscribe to multiple measurements from a device. Supported BLE data includes Cycling Power, heart rate, CSC, running speed and cadence, battery, FTMS bike, treadmill, rower, cross trainer, stair and step climbers, environmental measurements and Location and Speed. Enter the wheel circumference when adding a wheel sensor. Left/right watts are derived when the device identifies a balance side and supplies total power. Device support varies. Unknown notifications from supported fitness devices are inspectable as bytes. Undocumented vendor-specific protocols are not automatically converted into measurements. It does not send trainer control commands. Some FTMS devices omit instantaneous power. The app retries dropped connections. Windows discovery uses BLE advertisements and DNS-SD for _wahoo-fitness-tnp._tcp on the local network.
 
 ## Building from source
 
@@ -102,7 +116,7 @@ dotnet publish .\Watt-Studio.csproj -c Release -o .\publish
 
 ## Tests
 
-The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, two local DirCon servers and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. Run it from a scratch folder to keep the example recordings and screenshots together.
+The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, local DirCon servers, simulated BLE and ANT+ messages, synthetic map responses, comparison analysis and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. Run it from a scratch folder to keep the example recordings and screenshots together.
 
 ```powershell
 $exe = (Resolve-Path .\publish\Watt-Studio.exe).Path

@@ -30,7 +30,7 @@ sealed class AntDecoder
 
 static class AntHub
 {
-    sealed record Listener(Action<AntReading> OnData, Action<string, bool> OnStatus) : IDisposable
+    sealed record Listener(Action<AntReading, byte[]> OnData, Action<string, bool> OnStatus) : IDisposable
     {
         public void Dispose() { lock (gate) listeners.Remove(this); }
     }
@@ -42,6 +42,9 @@ static class AntHub
     static bool closing;
     static Listener[] Active { get { lock (gate) return listeners.ToArray(); } }
     public static IDisposable Subscribe(Action<AntReading> data, Action<string, bool> report)
+        => Subscribe((reading, _) => data(reading), report);
+
+    static IDisposable Subscribe(Action<AntReading, byte[]> data, Action<string, bool> report)
     {
         var item = new Listener(data, report);
         lock (gate)
@@ -86,7 +89,7 @@ static class AntHub
                     }
                     if (usb.Read() is not (var id, var packet)) continue;
                     if (decoder.Decode(id, packet) is AntReading reading)
-                        foreach (var l in Active) l.OnData(reading);
+                        foreach (var l in Active) l.OnData(reading, packet);
                 }
             }
             catch (Exception e)
@@ -107,21 +110,23 @@ static class AntHub
         lock (gate) { closing = true; running = worker; }
         running?.Wait(1200);
     }
-    public static IDisposable Listen(Meter meter, Action<Meter, int> receive, CancellationToken ct)
+    public static IDisposable Listen(Meter meter, Action<Meter, TelemetryFrame> receive, CancellationToken ct)
     {
-        return Subscribe(reading =>
+        var decoder = new AntTelemetry(meter.Source.WheelMm);
+        return Subscribe((reading, packet) =>
         {
             if (ct.IsCancellationRequested || reading.Number != meter.Source.AntId || reading.Type != meter.Source.AntType) return;
-            if (reading.Watts is int watts)
-            {
-                meter.Connected = true;
-                receive(meter, watts);
-            }
+            meter.Connected = true;
+            receive(meter, decoder.Decode(reading, packet[1..9]));
         }, (status, ready) =>
         {
             meter.Details = status;
-            meter.Status = ready ? "Waiting for power" : "Stick unavailable";
-            if (!ready) meter.Connected = false;
+            meter.Status = ready ? "Waiting for data" : "Stick unavailable";
+            if (!ready)
+            {
+                meter.Connected = false;
+                decoder = new AntTelemetry(meter.Source.WheelMm);
+            }
         });
     }
 }

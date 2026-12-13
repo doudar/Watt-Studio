@@ -5,6 +5,13 @@ using System.Text;
 
 namespace WattStudio;
 
+readonly record struct Reading(double Value, long At, long Count, long First, double MaxGap)
+{
+    public double Age => Stopwatch.GetElapsedTime(At).TotalSeconds;
+    public double Hz => At > First ? (Count - 1) / Stopwatch.GetElapsedTime(First, At).TotalSeconds : 0;
+    public bool Fresh => Age < 3;
+}
+
 sealed class Meter(Source source) : IDisposable
 {
     public Source Source { get; } = source;
@@ -15,7 +22,42 @@ sealed class Meter(Source source) : IDisposable
     public long LastAt;
     public volatile int LastWatts;
     IDisposable? ant;
-    public void Start(Action<Meter, int> receive)
+    readonly object sync = new();
+    readonly Dictionary<Metric, Reading> latest = [];
+    readonly Dictionary<string, string> info = [];
+    readonly Dictionary<string, string> packets = [];
+    public IReadOnlyDictionary<Metric, Reading> Latest { get { lock (sync) return new Dictionary<Metric, Reading>(latest); } }
+    public IReadOnlyDictionary<string, string> Info
+    {
+        get
+        {
+            lock (sync)
+            {
+                var copy = new Dictionary<string, string>(info);
+                foreach (var pair in packets) copy[pair.Key] = pair.Value;
+                return copy;
+            }
+        }
+    }
+    internal Dictionary<string, string> Metadata() { lock (sync) return new(info); }
+    internal void Update(TelemetryFrame frame, long now)
+    {
+        lock (sync)
+        {
+            foreach (var (name, text) in frame.Details) info[name] = text;
+            if (frame.Raw.Length > 0) packets["Raw · " + frame.Channel] = Convert.ToHexString(frame.Raw);
+            foreach (var (key, value) in frame.Values)
+            {
+                if (!double.IsFinite(value)) continue;
+                if (key == Metric.Power) LastWatts = (int)Math.Round(value);
+                latest[key] = latest.TryGetValue(key, out var prev)
+                    ? new(value, now, prev.Count + 1, prev.First, Math.Max(prev.MaxGap, Stopwatch.GetElapsedTime(prev.At, now).TotalSeconds))
+                    : new(value, now, 1, now, 0);
+            }
+            if (frame.Values.Count > 0) Interlocked.Exchange(ref LastAt, now);
+        }
+    }
+    public void Start(Action<Meter, TelemetryFrame> receive)
     {
         var token = stop.Token;
         if (Source.AntId != 0)
@@ -29,9 +71,9 @@ sealed class Meter(Source source) : IDisposable
             {
                 Details = profile;
                 Connected = true;
-                Status = "Waiting for power";
+                Status = "Waiting for data";
             }
-            void Sample(int w)
+            void Sample(TelemetryFrame w)
             {
                 if (!token.IsCancellationRequested) receive(this, w);
             }
@@ -60,7 +102,7 @@ sealed class Meter(Source source) : IDisposable
 
 record Stats(int Count, double Average, double Peak, int Matched, double Bias, double Percent, double Mae);
 
-sealed class Ride(string[] names, DateTimeOffset start)
+sealed partial class Ride(string[] names, DateTimeOffset start)
 {
     public string[] Names { get; } = names;
     public DateTimeOffset Start { get; } = start;
@@ -121,120 +163,11 @@ sealed class Ride(string[] names, DateTimeOffset start)
                 else if (!double.TryParse(field, NumberStyles.Float, CultureInfo.InvariantCulture, out values[i])
                          || !(values[i] is >= -32768 and <= 32767)) throw new InvalidDataException("Invalid watts.");
             }
+            for (int i = 0; i < values.Length; i++) if (double.IsFinite(values[i])) ride.Mark(i, Metric.Power);
             ride.Rows.Add(values);
         }
-        return ride ?? throw new InvalidDataException("The selected file has no readings.");
-    }
-}
-
-sealed class Recorder : IDisposable
-{
-    readonly object gate = new();
-    readonly Queue<(int index, double time, int watts)> pending = new();
-    long epoch;
-    double[] sums = [];
-    int[] counts = [];
-    Meter[] channels = [];
-    StreamWriter? aligned, raw;
-    public Ride Data { get; private set; } = new([], DateTimeOffset.Now);
-    public string? PathName { get; private set; }
-    public bool Saving => aligned != null;
-    public double Seconds => Stopwatch.GetElapsedTime(epoch).TotalSeconds;
-    public void Begin(Meter[] meters, string? folder = null, int history = 0)
-    {
-        var start = DateTimeOffset.Now.AddSeconds(-history);
-        var ride = new Ride(meters.Select(m => m.Source.Label).ToArray(), start);
-        string? file = null;
-        if (folder != null)
-        {
-            Directory.CreateDirectory(Path.Combine(folder, "Raw"));
-            string name = (meters[0].Source.Kind == "Demo" ? "Demo " : "Ride ") + start.ToString("yyyy-MM-dd HH-mm-ss-fff") + ".csv";
-            file = Path.Combine(folder, name);
-            try
-            {
-                aligned = Writer(file);
-                raw = Writer(Path.Combine(folder, "Raw", name));
-                aligned.WriteLine(ride.Header);
-                raw.WriteLine("UTC,Elapsed_ms,Meter_number,Watts");
-                aligned.Flush(); raw.Flush();
-            }
-            catch { Dispose(); throw; }
-        }
-        lock (gate)
-        {
-            channels = meters;
-            pending.Clear();
-            epoch = Stopwatch.GetTimestamp() - history * Stopwatch.Frequency;
-            PathName = file;
-            Data = ride;
-            sums = new double[meters.Length];
-            counts = new int[meters.Length];
-        }
-    }
-    static StreamWriter Writer(string path) => new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(true));
-    public void Receive(Meter meter, int watts)
-    {
-        lock (gate)
-        {
-            meter.LastWatts = watts;
-            Interlocked.Exchange(ref meter.LastAt, Stopwatch.GetTimestamp());
-            int i = Array.IndexOf(channels, meter);
-            if (i >= 0) pending.Enqueue((i, Seconds, watts));
-        }
-    }
-    public void Simulate(int sec)
-    {
-        double target = (sec % 180) switch { < 30 => 135, < 70 => 227, < 90 => 155, < 126 => 270, < 140 => 184, < 153 => 355, _ => 110 };
-        double baseW = target + Math.Sin(sec * .29) * 8 + Math.Sin(sec * .086) * 12 + Math.Sin(sec * 1.86) * 5;
-        for (int i = 0; i < channels.Length; i++)
-        {
-            int w = (int)Math.Round(baseW * (1 + (i == 0 ? 0 : i == 1 ? .034 : -.04)) + Math.Cos(sec * 2.4 + i) * 4);
-            channels[i].LastWatts = w;
-            Interlocked.Exchange(ref channels[i].LastAt, Stopwatch.GetTimestamp());
-            pending.Enqueue((i, sec + .001, w));
-        }
-    }
-    public void Flush(bool finish = false)
-    {
-        (int index, double time, int watts)[] samples;
-        int end;
-        lock (gate)
-        {
-            end = (int)Seconds;
-            samples = pending.ToArray();
-            pending.Clear();
-            if (finish) channels = [];
-        }
-        foreach (var (i, t, w) in samples)
-        {
-            while (Data.Rows.Count < (int)t) Commit();
-            sums[i] += w; counts[i]++;
-            raw?.WriteLine($"{Ride.Stamp(Data.Start.AddSeconds(t))},{(long)(t * 1000)},{i + 1},{w}");
-        }
-        while (Data.Rows.Count < end) Commit();
-        if (finish && counts.Any(n => n > 0)) Commit();
-        raw?.Flush(); aligned?.Flush();
-        if (finish) Dispose();
-    }
-    void Commit()
-    {
-        var row = new double[sums.Length];
-        for (int i = 0; i < sums.Length; i++) row[i] = sums[i] / counts[i];
-        Data.Rows.Add(row);
-        Array.Clear(sums); Array.Clear(counts);
-        aligned?.WriteLine(Data.Line(Data.Rows.Count - 1));
-    }
-    public void Pause()
-    {
-        lock (gate)
-        {
-            channels = [];
-            pending.Clear();
-        }
-    }
-    public void Dispose()
-    {
-        var a = aligned; var r = raw; aligned = raw = null;
-        try { a?.Dispose(); } finally { r?.Dispose(); }
+        if (ride == null) throw new InvalidDataException("The selected file has no readings.");
+        ride.ReadTelemetry(path);
+        return ride;
     }
 }

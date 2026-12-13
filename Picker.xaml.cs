@@ -29,12 +29,12 @@ partial class Picker : Window
         ant = AntHub.Subscribe(a => Dispatcher.InvokeAsync(() => AntFound(a)), (text, ready) => Dispatcher.InvokeAsync(() =>
         {
             AntStatus.Text = text;
-            AntStatus.Foreground = ready ? Theme.Mint : Theme.Colors[1];
+            AntStatus.Foreground = ready ? Theme.Success : Theme.Warning;
         }));
     }
     internal void AntFound(AntReading a)
     {
-        var label = a.Type == 11 ? "Power" : "Trainer";
+        var label = AntReading.Profile(a.Type);
         Found(new($"{label} #{a.Number}", AntId: a.Number, AntType: a.Type), true);
     }
     void Found(Source src, bool ok)
@@ -57,9 +57,12 @@ partial class Picker : Window
         foreach (var (src, ok) in devices.Values.OrderByDescending(d => d.compatible))
         {
             if (!ok && Other.IsChecked != true) continue;
-            var label = string.IsNullOrWhiteSpace(src.Name) ? "Power meter" : src.Name;
-            string text = src.AntId != 0 ? $"ANT+    ·    {label}    ·    {(src.AntType == 11 ? "Bicycle Power" : "FE-C")}" : $"{src.Kind}    ·    {label}    ·    {src.Key}";
-            var item = new ListBoxItem { Tag = src, Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis } };
+            var label = string.IsNullOrWhiteSpace(src.Name) ? "Sensor" : src.Name;
+            string signal = src.Rssi is short dbm ? $"    ·    {dbm} dBm (ad)" : "";
+            string text = src.AntId != 0 ? $"ANT+    ·    {AntReading.Profile(src.AntType)}    ·    #{src.AntId}" : $"{src.Kind}    ·    {label}{signal}    ·    {src.Key}";
+            string tip = src.Rssi.HasValue && src.AdvertisedAt is DateTimeOffset at
+                ? $"{text}\nFirst advertisement at {at.LocalDateTime:HH:mm:ss} local time" : text;
+            var item = new ListBoxItem { Tag = src, ToolTip = tip, Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis } };
             Nearby.Items.Add(item);
             if (selected?.Key == src.Key) Nearby.SelectedItem = item;
         }
@@ -75,17 +78,23 @@ partial class Picker : Window
     void Connect(object sender, RoutedEventArgs e)
     {
         var src = (Nearby.SelectedItem as ListBoxItem)?.Tag as Source;
-        var host = Host.Text.Trim();
+        var host = Manual.IsExpanded ? Host.Text.Trim() : "";
         if (src == null)
         {
             if (Uri.CheckHostName(host) == UriHostNameType.Unknown || !int.TryParse(Port.Text, out var port) || port is < 1 or > 65535)
             { Status.Text = "Choose a device above or enter a valid host and port."; return; }
             src = new(host, host, port);
         }
-        if (existing.Contains(src.Key)) { Status.Text = "This meter is already in your list."; return; }
+        if (existing.Contains(src.Key)) { Status.Text = "This sensor is already in your list."; return; }
         var label = Alias.Text.Trim();
-        if (label == "") label = string.IsNullOrWhiteSpace(src.Name) ? "Meter " + src.Key[^4..] : src.Name;
-        Result = src with { Name = label };
+        if (label == "") label = string.IsNullOrWhiteSpace(src.Name) ? "Sensor " + src.Key[Math.Max(0, src.Key.Length - 4)..] : src.Name;
+        if (!int.TryParse(Wheel.Text, out int mm) || mm != 0 && mm is < 500 or > 4000)
+        {
+            Status.Text = "Wheel circumference must be 500–4000 mm, or 0 to disable estimates.";
+            Wheel.Focus();
+            return;
+        }
+        Result = src with { Name = label, WheelMm = mm };
         DialogResult = true;
     }
 }

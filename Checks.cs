@@ -15,6 +15,9 @@ partial class MainWindow
         content.Arrange(new Rect(0, 0, width, height));
         content.UpdateLayout();
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var backdrop = new DrawingVisual();
+        using (var dc = backdrop.RenderOpen()) dc.DrawRectangle(w.Background, null, new Rect(0, 0, width, height));
+        bitmap.Render(backdrop);
         bitmap.Render(content);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -30,7 +33,7 @@ partial class MainWindow
         listener.Start();
         var source = new Source("Fixture", "127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port);
         var sample = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var connect = Power.DirCon(source, w => sample.TrySetResult(w), _ => { }, ct);
+        var connect = Power.DirCon(source, frame => { if (frame.Values.TryGetValue(Metric.Power, out var watts)) sample.TrySetResult((int)watts); }, _ => { }, ct);
         using var conn = await listener.AcceptTcpClientAsync(ct);
         var stream = conn.GetStream();
         var svc = Convert.FromHexString(profile == 0 ? "0000181800001000800000805F9B34FB" : "0000182600001000800000805F9B34FB");
@@ -67,6 +70,8 @@ partial class MainWindow
         DemoClick(this, new());
         Verify(n == 3 && Graph.Data.Rows.Count >= 180, "demo");
         Render(this, "demo");
+        Render(this, "dashboard", 1440, 960);
+        CheckUi();
         Graph.Difference = true; Graph.Reference = 1; Graph.Selection = (40, 100);
         Graph.Smoothing = 3; Refresh();
         Render(this, "comparison", 966, 606);
@@ -112,6 +117,8 @@ partial class MainWindow
         Render(new Receivers(false), "receivers", 545, 480);
         await CompareWindow.CheckImports();
         CheckAnt();
+        await TelemetryChecks.Run();
+        await CheckSessions();
         await CheckRadioSwitch();
         if (Environment.GetEnvironmentVariable("WATTSTUDIO_ANT_TEST") == "1") await CheckHardware();
         if (Environment.GetEnvironmentVariable("WATTSTUDIO_SCAN_TEST") == "1")

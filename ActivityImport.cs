@@ -114,14 +114,7 @@ static class ActivityImport
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
             case ".csv":
-                var ride = Ride.Open(path);
-                return ride.Names.Select((label, i) =>
-                {
-                    var a = new Activity(label) { Sport = "Watt-Studio" };
-                    long start = ride.Start.ToUnixTimeSeconds();
-                    foreach (var row in ride.Rows) { var p = new ActivityPoint(start++); p.Set(Metric.Power, row[i]); a.Add(p); }
-                    a.Complete(); return a;
-                }).ToArray();
+                return Ride.Open(path).Activities();
             case ".fit": return [ReadFit(path, name)];
             case ".gpx": return [ReadGpx(path, name)];
             default: throw new InvalidDataException("Use FIT, GPX or Watt-Studio CSV.");
@@ -168,6 +161,11 @@ static class ActivityImport
                 if (Number(field.Value) is not double v) continue;
                 string key = Key(field.Name.LocalName);
                 string unit = Key((string?)field.Attribute("unit") ?? (string?)field.Attribute("units") ?? "");
+                if (key is "speed" or "speedms") p.Set(TelemetryMetrics.Speed, unit is "kmh" or "kph" ? v : v * 3.6);
+                if (key is "atemp" or "temp" or "temperature") p.Set(TelemetryMetrics.Temperature, unit is "f" or "fahrenheit" ? (v - 32) / 1.8 : v);
+                if (key is "battery" or "batterylevel" && v is >= 0 and <= 100) p.Set(TelemetryMetrics.Battery, v);
+                if (key is "leftpower" or "powerleft") p.Set(TelemetryMetrics.LeftPower, v);
+                if (key is "rightpower" or "powerright") p.Set(TelemetryMetrics.RightPower, v);
                 if (key is "hr" or "heartrate" or "bpm" or "heartratebpm") p.Set(Metric.Heart, v);
                 if (key is "ele" or "elevation" or "altitude") p.Set(Metric.Altitude, v);
                 if (key is "distance" or "distancemeters" or "dist") p.Set(Metric.Distance, unit == "km" ? v : v / 1000);
@@ -226,6 +224,28 @@ static class ActivityImport
                     else if (r.GetCadence() is byte rpm && rpm != 255) p.Set(Metric.Cadence, rpm + (r.GetFractionalCadence() is float fraction && fraction < 1 ? fraction : 0));
                     p.Set(Metric.Altitude, r.GetEnhancedAltitude() ?? r.GetAltitude());
                     p.Set(Metric.Distance, r.GetDistance() / 1000.0);
+                    p.Set(TelemetryMetrics.Speed, (r.GetEnhancedSpeed() ?? r.GetSpeed()) * 3.6);
+                    p.Set(TelemetryMetrics.Temperature, r.GetTemperature());
+                    if (r.GetLeftRightBalance() is byte lr && (lr & 127) <= 100)
+                    {
+                        var balance = new TelemetryFrame { Values = p.Values };
+                        balance.Balance(lr & 127, true, (lr & 128) != 0);
+                        foreach (var pair in balance.Details) a.Details[pair.Key] = [pair.Value];
+                    }
+                    foreach (var field in msg.Fields)
+                    {
+                        if (!field.IsNumeric() || Key(field.Name) is "" or "timestamp" or "positionlat" or "positionlong"
+                            or "altitude" or "enhancedaltitude" or "heartrate" or "cadence" or "fractionalcadence"
+                            or "cadence256" or "distance" or "speed" or "enhancedspeed" or "power" or "temperature"
+                            or "leftrightbalance" or "compressedspeeddistance") continue;
+                        int count = field.GetNumValues();
+                        for (int j = 0; j < count; j++)
+                        {
+                            var label = field.Name + (count == 1 ? "" : $" [{j + 1}]");
+                            if (field.GetValue(j) is object n && Number(Convert.ToString(n, Inv)) is double value)
+                                p.Set(new Metric(label, Clean(field.Units)), value);
+                        }
+                    }
                     a.Add(p);
                     break;
             }

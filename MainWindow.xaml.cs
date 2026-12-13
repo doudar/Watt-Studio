@@ -12,7 +12,7 @@ partial class MainWindow : Window
     readonly List<Meter> meters = [];
     readonly Recorder recorder = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    readonly List<(TextBlock reading, TextBlock state, Button remove)> cards = [];
+    readonly List<(Dictionary<Metric, TextBlock> readings, TextBlock state)> cards = [];
     readonly List<TextBlock[]> cells = [];
     string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Watt-Studio", "Recordings");
     // Keep earlier rides in place, including their matching raw logs.
@@ -23,11 +23,13 @@ partial class MainWindow : Window
     bool demo, review, opened;
     bool Recording => recorder.Saving;
     string? file;
-    int n => Graph.Data.Names.Length;
+    Ride session = new([], DateTimeOffset.Now);
+    int n => session.Names.Length;
     static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public MainWindow()
     {
         InitializeComponent();
+        foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
         foreach (string path in earlier)
         {
             var link = new Button { Content = "Open " + Directory.GetParent(path)!.Name + " ride", Style = (Style)FindResource("Ghost") };
@@ -54,7 +56,7 @@ partial class MainWindow : Window
         review = opened = false;
         simulated = 0;
         recorder.Begin(meters.ToArray(), history: history);
-        Graph.Data = recorder.Data;
+        Graph.Data = session = recorder.Data;
         Graph.Span = 0;
         Graph.Selection = null;
         if (n < 2) Graph.Difference = false;
@@ -66,8 +68,16 @@ partial class MainWindow : Window
     void CompareClick(object sender, RoutedEventArgs e)
     {
         if (compare != null) { compare.Activate(); return; }
-        var paths = CompareWindow.Pick(this);
+        OpenComparison(CompareWindow.Pick(this));
+    }
+    void AnalyzeClick(object sender, RoutedEventArgs e)
+    {
+        if (review && file != null) OpenComparison([file]);
+    }
+    void OpenComparison(string[] paths)
+    {
         if (paths.Length == 0) return;
+        if (compare != null) { compare.Activate(); _ = compare.Import(paths); return; }
         compare = new CompareWindow { Owner = this };
         compare.Closed += (_, _) => compare = null;
         compare.Show();
@@ -116,7 +126,7 @@ partial class MainWindow : Window
         if (meters.Count == 0) return;
         try { recorder.Begin(meters.ToArray(), folder); }
         catch (Exception ex) { Error("Could not start recording", ex); return; }
-        Graph.Data = recorder.Data;
+        Graph.Data = session = recorder.Data;
         Graph.Selection = null;
         simulated = 0;
         file = recorder.PathName;
@@ -149,30 +159,9 @@ partial class MainWindow : Window
         try { recorder.Flush(); }
         catch (Exception ex) { WriteError(ex); return; }
         if (cards.Count != n || cells.Count != n) return;
+        if (CountChannels() != channelCount) { Rebuild(); return; }
         if (Graph.Data.Rows.Count != before) Refresh();
         UpdateCards();
-    }
-    void UpdateCards()
-    {
-        for (int i = 0; i < n; i++)
-        {
-            var (reading, state, remove) = cards[i];
-            if (review)
-            {
-                var bounds = Graph.Bounds;
-                double value = Graph.Data.Compare(i, Graph.Reference, bounds.first, bounds.end).Average;
-                reading.Text = double.IsNaN(value) ? "—" : value.ToString("0.0");
-                state.Text = "Average power   ·   " + (Graph.Data.Names[i].EndsWith(" [BLE]") ? "BLE" : Graph.Data.Names[i].EndsWith(" [DirCon]") ? "DirCon" : Graph.Data.Names[i].EndsWith(" [ANT+]") ? "ANT+" : "Demo");
-                continue;
-            }
-            var m = meters[i];
-            bool fresh = m.Fresh;
-            reading.Text = fresh ? m.LastWatts.ToString() : "—";
-            state.Text = demo ? "Simulated" : m.Source.Kind + "   ·   " + (fresh ? "Live" : m.Connected && m.LastAt != 0 ? "No signal" : m.Status);
-            state.Foreground = fresh ? Sub : Theme.Colors[1];
-            state.ToolTip = $"{m.Source.Key}   {m.Details}";
-        }
-        RecordButton.IsEnabled = Recording || review || meters.Any(m => m.Fresh || m.Connected);
     }
     void OpenClick(object sender, RoutedEventArgs e) => BrowseRides(Directory.Exists(folder) ? folder : earlier.FirstOrDefault() ?? folder);
 
@@ -187,7 +176,7 @@ partial class MainWindow : Window
     }
     void LoadRide(string path)
     {
-        Graph.Data = Ride.Open(path);
+        Graph.Data = session = Ride.Open(path);
         recorder.Pause();
         Graph.Reference = Graph.Span = 0;
         Graph.Selection = null;
@@ -199,9 +188,13 @@ partial class MainWindow : Window
     {
         var (first, end) = Graph.Bounds;
         if (end <= first) return;
-        var dlg = new SaveFileDialog { Filter = "CSV file (*.csv)|*.csv", FileName = "Watt-Studio " + Graph.Data.Start.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss") + ".csv" };
+        var dlg = new SaveFileDialog { Filter = "All fields (*.csv)|*.csv|Power only (*.csv)|*.csv", FileName = "Watt-Studio " + Graph.Data.Start.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss") + ".csv" };
         if (dlg.ShowDialog(this) != true) return;
-        try { Graph.Data.Export(dlg.FileName, first, end); }
+        try
+        {
+            if (dlg.FilterIndex == 1) session.ExportAll(dlg.FileName, first, end);
+            else session.Export(dlg.FileName, first, end);
+        }
         catch (Exception ex) { Error("Could not export CSV", ex); }
     }
     void FolderClick(object sender, RoutedEventArgs e)
@@ -243,7 +236,7 @@ partial class MainWindow : Window
             FontSize = 18,
             Style = (Style)FindResource("Ghost"),
             Padding = new Thickness(6, 0, 6, 1),
-            ToolTip = "Disconnect meter",
+            ToolTip = "Disconnect sensor",
             Visibility = Visible(!demo && !review && !Recording)
         };
         remove.Click += (_, _) =>
@@ -258,35 +251,29 @@ partial class MainWindow : Window
         name.ToolTip = Graph.Data.Names[i];
         line.Children.Add(name);
         box.Children.Add(line);
-        var power = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
-        var reading = Label("—", 34, Theme.Colors[i], FontWeights.SemiBold);
-        power.Children.Add(reading);
-        var unit = Label("W", 16, Theme.Colors[i], FontWeights.SemiBold); unit.Margin = new Thickness(6, 11, 0, 0);
-        power.Children.Add(unit);
-        box.Children.Add(power);
-        var state = Label("", 13, Sub);
-        box.Children.Add(state);
-        cards.Add((reading, state, remove));
-        Cards.Children.Add(new Border { Style = (Style)FindResource("Panel"), Padding = new Thickness(16, 12, 12, 13), Child = box, Margin = new Thickness(0, 0, 0, 10) });
+        AddReadings(box, i);
+        Cards.Children.Add(new Border { Style = (Style)FindResource("Panel"), Padding = new Thickness(12, 8, 10, 8), Child = box, Margin = new Thickness(0, 0, 0, 10) });
     }
     void MakeTableRow(int i)
     {
         bool header = i < 0;
-        string[] cols = ["Reference", "Avg W", "Peak W", "Δ W", "Δ %", "MAE W", "Paired"];
-        string[] tips = ["Select a meter as the reference", "Mean of available one-second values", "Highest one-second mean", "Mean watts minus the reference, paired seconds only", "Difference divided by the paired reference average", "Mean absolute error in watts", "Time with data from both meters"];
-        var row = new GridBox { Height = header ? 29 : 38 };
+        var unit = selected.Unit == "W" ? " W" : "";
+        string[] cols = ["Reference", "Avg" + unit, "Peak" + unit, "Δ" + unit, "Δ %", "MAE" + unit, "Paired"];
+        string[] tips = ["Select a sensor as the reference", "Mean of available one-second values", "Highest one-second mean", "Mean reading minus the reference, paired seconds only", "Difference divided by the paired reference average", "Mean absolute error", "Time with data from both sensors"];
+        var row = new GridBox { Height = header ? 26 : 33, Visibility = Visible(header || Shown(i, selected)) };
         TextBlock[] items = new TextBlock[cols.Length];
         for (int c = 0; c < cols.Length; c++)
         {
             row.ColumnDefinitions.Add(new() { Width = new GridLength(c == 0 ? 2.55 : c == 6 ? 1.14 : 1, GridUnitType.Star) });
             var t = items[c] = Label(header ? cols[c] : "", header ? 12 : 14, header ? Sub : Text, FontWeights.SemiBold);
+            if (!header && c > 0) t.FontFamily = Mono;
             t.TextAlignment = c == 0 ? TextAlignment.Left : TextAlignment.Right;
             t.ToolTip = tips[c];
             FrameworkElement element = t;
             if (!header && c == 0)
             {
                 t.Text = Graph.Data.Names.Count(x => Short(x) == Short(Graph.Data.Names[i])) > 1 ? Graph.Data.Names[i] : Short(Graph.Data.Names[i]);
-                t.Foreground = Theme.Colors[i];
+                t.Foreground = Theme.SeriesText[i];
                 t.ToolTip = Graph.Data.Names[i];
                 var radio = new RadioButton
                 {
@@ -309,6 +296,8 @@ partial class MainWindow : Window
     }
     void Rebuild()
     {
+        ConfigureFields();
+        AnalyzeButton.Visibility = Visible(review && file != null);
         Welcome.Visibility = Visible(n == 0);
         Dashboard.Visibility = Visible(n > 0);
         ReceiverButton.IsEnabled = OpenButton.IsEnabled = !Recording;
@@ -319,9 +308,11 @@ partial class MainWindow : Window
         if (review && Graph.Data.Names.Any(x => x.EndsWith(" [Demo]"))) Mode.Text = "DEMO REVIEW";
         Mode.Foreground = Recording ? Theme.Colors[4] : demo && !opened ? Theme.Colors[1] : Sub;
         RecordButton.Content = Recording ? "■   Stop & save" : review ? (opened ? (meters.Count == 0 ? "Close ride" : "Back to live") : "New ride") : "●   Record";
-        RecordButton.Background = Recording ? Theme.Colors[4] : Mint;
+        RecordButton.Background = Recording ? Theme.Colors[4] : Accent;
+        RecordButton.Foreground = Recording ? Field : Text;
+        RecordButton.BorderBrush = Recording ? Theme.Colors[4] : Accent;
         Notice.Text = review ? file != null ? (opened ? "Opened  " : "Saved  ") + Path.GetFileName(file) : "Use Export CSV to keep your data."
-            : Recording ? "Saving to Recordings as you ride." : demo ? "Simulated data. Record starts a new demo from zero." : "Record starts all meters together and saves automatically.";
+            : Recording ? "Saving to Recordings as you ride." : demo ? "Simulated data. Record starts a new demo from zero." : "Record starts all sensors together and saves automatically.";
         Notice.ToolTip = file;
         Cards.Children.Clear(); Table.Children.Clear(); cells.Clear(); cards.Clear();
         MakeTableRow(-1);
@@ -337,7 +328,7 @@ partial class MainWindow : Window
             for (int j = 0; j < labels.Length; j++)
             {
                 int index = j;
-                var b = new Button { Content = labels[j], Style = (Style)FindResource("Ghost"), Padding = new Thickness(11, 5, 11, 5) };
+                var b = new Button { Content = labels[j], Style = (Style)FindResource("Ghost"), Padding = new Thickness(9, 4, 9, 4) };
                 b.Click += (_, _) => { change(index); Refresh(); };
                 panel.Children.Add(b);
             }
@@ -345,16 +336,17 @@ partial class MainWindow : Window
         for (int i = 0; i < labels.Length; i++)
         {
             var b = (Button)panel.Children[i];
-            b.Background = i == active ? Ink("293B51") : Brushes.Transparent;
+            b.Background = i == active ? panel == Ranges ? Stripe : Field : Brushes.Transparent;
+            b.BorderBrush = i == active ? Theme.Grid : Brushes.Transparent;
             b.Foreground = i == active ? Text : Sub;
-            b.IsEnabled = panel != Views || i == 0 || n > 1;
+            b.IsEnabled = panel != Views || i == 0 || Graph.VisibleSeries!.Count(x => x) > 1;
         }
     }
     static string Format(double x, string fmt = "0.0") => double.IsFinite(x) ? x.ToString(fmt) : "—";
     void Refresh()
     {
         int[] smooth = [1, 3, 10, 30], spans = [60, 300, 0];
-        Segments(Views, ["Power", "Difference"], Graph.Difference ? 1 : 0, k => Graph.Difference = k == 1);
+        Segments(Views, ["Overlay", "Difference"], Graph.Difference ? 1 : 0, k => Graph.Difference = k == 1);
         Segments(Smooth, ["1 s", "3 s", "10 s", "30 s"], Array.IndexOf(smooth, Graph.Smoothing), k => Graph.Smoothing = smooth[k]);
         Segments(Ranges, ["1 min", "5 min", "All"], Graph.Selection != null ? -1 : Array.IndexOf(spans, Graph.Span), k => { Graph.Span = spans[k]; Graph.Selection = null; });
         var (first, end) = Graph.Bounds;
@@ -362,10 +354,11 @@ partial class MainWindow : Window
         TimerLabel.Text = $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}";
         Hint.Text = Graph.Selection != null ? $"{Time(first)} – {Time(end)}   ·   Right-click to reset" : "Drag to compare an interval";
         CompareHint.Text = "Choose a reference   ·   " + Time(end - first) + " visible";
-        ExportButton.IsEnabled = seconds > 0 && !Recording;
+        ExportButton.IsEnabled = seconds > 0 && !Recording && session.Metrics.Any();
         bool empty = true;
         for (int i = 0; i < n; i++)
         {
+            if (!Shown(i, selected)) continue;
             var s = Graph.Data.Compare(i, Graph.Reference, first, end);
             var row = cells[i];
             bool r = i == Graph.Reference;
@@ -377,8 +370,9 @@ partial class MainWindow : Window
             row[6].Text = Time(s.Matched);
         }
         Waiting.Visibility = Visible(empty);
-        Waiting.Text = Graph.Difference ? "Waiting for overlapping readings…" : review ? "No readings in this interval" : "Waiting for power readings…";
+        Waiting.Text = fields.Length == 0 && session.Metrics.Any() ? "All fields hidden. Choose Fields to show data." : Graph.Difference ? "Waiting for overlapping readings…" : review ? "No readings in this interval" : "Waiting for readings…";
         if (review) UpdateCards();
+        UpdatePlots();
         Graph.InvalidateVisual();
     }
 }

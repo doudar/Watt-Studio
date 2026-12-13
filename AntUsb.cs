@@ -129,11 +129,21 @@ sealed class AntFrames
 
 readonly record struct AntReading(int Type, int Number, int? Watts)
 {
+    public static string Profile(int type) => type switch
+    {
+        11 => "Power",
+        17 => "FE-C trainer",
+        120 => "Heart rate",
+        121 => "Speed & cadence",
+        122 => "Cadence",
+        123 => "Speed",
+        _ => $"Type {type}"
+    };
     public static AntReading? Decode(byte message, ReadOnlySpan<byte> body)
     {
         if (message is not (0x4e or 0x4f) || body.Length < 14 || (body[9] & 0x80) == 0) return null;
         int type = body[12] & 0x7f;
-        if (type is not (11 or 17)) return null;
+        if (type is not (11 or 17 or 120 or 121 or 122 or 123)) return null;
         int number = BinaryPrimitives.ReadUInt16LittleEndian(body[10..]);
         if (number == 0) return null;
         var page = body.Slice(1, 8);

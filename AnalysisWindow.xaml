@@ -1,0 +1,101 @@
+<Window x:Class="WattStudio.AnalysisWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WattStudio"
+ Title="Watt-Studio  ·  Test analysis" Width="1080" Height="740" MinWidth="910" MinHeight="550"
+ Style="{StaticResource {x:Type Window}}" WindowStartupLocation="CenterOwner">
+ <Window.Resources>
+  <Style TargetType="TabItem">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="TabItem">
+     <Border x:Name="bar" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,3" Padding="12,8,12,7">
+      <ContentPresenter ContentSource="Header"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bar" Property="Background" Value="{StaticResource Aluminium}"/></Trigger>
+      <Trigger Property="IsSelected" Value="True">
+       <Setter TargetName="bar" Property="Background" Value="{StaticResource Paper}"/>
+       <Setter TargetName="bar" Property="BorderBrush" Value="{StaticResource Orange}"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Border Background="{StaticResource Workspace}" Padding="18">
+ <DockPanel>
+  <DockPanel DockPanel.Dock="Top" Margin="1,0,0,14">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+    <Button x:Name="Csv" Click="SaveEvents" Content="Events CSV" Margin="0,0,8,0"/>
+    <Button Click="SaveReport" Content="Save HTML report" Style="{StaticResource Primary}"/>
+   </StackPanel>
+   <StackPanel>
+    <TextBlock x:Name="Heading" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+    <TextBlock x:Name="Context" Margin="0,4,8,0" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+   </StackPanel>
+  </DockPanel>
+  <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Padding="13,11" Margin="0,0,0,12">
+   <StackPanel>
+    <DockPanel>
+     <Button Click="Apply" Content="Apply" DockPanel.Dock="Right" MinWidth="80" IsDefault="True" VerticalAlignment="Bottom"/>
+     <UniformGrid x:Name="Inputs" Rows="1" Margin="0,0,6,0"/>
+    </DockPanel>
+    <TextBlock x:Name="Status" Style="{StaticResource Help}" Margin="0,8,0,0"/>
+   </StackPanel>
+  </Border>
+  <TabControl x:Name="Pages" BorderBrush="{StaticResource Line}" Background="{StaticResource Paper}" Padding="12">
+   <TabItem Header="Overview">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+     <StackPanel x:Name="Summary"/>
+    </ScrollViewer>
+   </TabItem>
+   <TabItem x:Name="EventsTab" Header="Events">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Button x:Name="JumpButton" Content="Show on chart" Click="JumpClick" DockPanel.Dock="Right"/>
+      <TextBlock Text="Values are shown at event start. Double-click a row to inspect the event on the chart." Style="{StaticResource Help}"/>
+     </DockPanel>
+     <DataGrid x:Name="EventList" AutoGenerateColumns="False" HeadersVisibility="Column" SelectionMode="Single"
+      CanUserAddRows="False" IsReadOnly="True" RowHeight="34" FontSize="13" MouseDoubleClick="EventClick">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="Sensor" Binding="{Binding Sensor}" Width="2*" MinWidth="155"/>
+       <DataGridTextColumn Header="Event" Binding="{Binding Kind}" Width="1.5*" MinWidth="140"/>
+       <DataGridTextColumn Header="Start" Binding="{Binding Start}" Width="*" MinWidth="100"/>
+       <DataGridTextColumn Header="Last" Binding="{Binding Last}" Width="*" MinWidth="100"/>
+       <DataGridTextColumn Header="Bins" Binding="{Binding Bins}" Width="0.7*" MinWidth="62"/>
+       <DataGridTextColumn Header="Reference" Binding="{Binding Baseline}" Width="*" MinWidth="100"/>
+       <DataGridTextColumn Header="Sensor value" Binding="{Binding Value}" Width="*" MinWidth="114"/>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+   </TabItem>
+   <TabItem x:Name="PlotTab" Header="Plots">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+      <TextBlock Text="Sensor" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <ComboBox x:Name="PlotSource" Width="240" Padding="6" DisplayMemberPath="Label" SelectionChanged="ChangePlot"/>
+      <RadioButton x:Name="Identity" Content="Reference vs sensor" IsChecked="True" Click="SelectPlot" Margin="22,0,16,0"/>
+      <RadioButton x:Name="Agreement" Content="Bland–Altman" Click="SelectPlot"/>
+     </StackPanel>
+     <TextBlock DockPanel.Dock="Bottom" x:Name="PlotHelp" Style="{StaticResource Help}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+     <local:PairPlot x:Name="Plot"/>
+    </DockPanel>
+   </TabItem>
+   <TabItem x:Name="BandsTab" Header="By intensity">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel x:Name="Bands"/></ScrollViewer>
+   </TabItem>
+   <TabItem x:Name="PowerTab" Header="Power">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel x:Name="Power"/></ScrollViewer>
+   </TabItem>
+   <TabItem Header="Test notes">
+    <DockPanel>
+     <TextBlock Text="Describe the protocol, hardware, calibration and observations for this comparison. Notes appear in the saved HTML report." Style="{StaticResource Help}" DockPanel.Dock="Top" Margin="0,0,0,10"/>
+     <TextBox x:Name="Notes" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+    </DockPanel>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+ </Border>
+</Window>

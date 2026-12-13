@@ -2,32 +2,33 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WattStudio"
  Style="{StaticResource {x:Type Window}}" Title="Watt-Studio  ·  Activity comparison" Width="1250" Height="820" MinWidth="1000" MinHeight="660"
  WindowStartupLocation="CenterOwner" AllowDrop="True" Drop="FileDrop">
- <DockPanel Background="#0C131F">
-  <Border DockPanel.Dock="Top" Background="#111A28" BorderThickness="0,0,0,1" BorderBrush="#263344" Padding="21,13">
+ <DockPanel Background="{StaticResource Workspace}">
+  <Border DockPanel.Dock="Top" Background="{StaticResource Aluminium}" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="18,11">
    <DockPanel>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-     <Button x:Name="DetailsButton" Style="{StaticResource Ghost}" Click="DetailsClick" Content="Developer fields" Margin="0,0,10,0"/>
+     <Button x:Name="AnalysisButton" Click="AnalysisClick" Content="Analysis" Margin="0,0,5,0"/>
+     <Button x:Name="DetailsButton" Style="{StaticResource Ghost}" Click="DetailsClick" Content="Field details" Margin="0,0,10,0"/>
      <Button x:Name="ExportButton" Click="ExportClick" Content="Export selection" Margin="0,0,10,0"/>
      <Button x:Name="AddButton" Click="AddClick" Content="＋  Add files" Style="{StaticResource Primary}"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal">
      <Image Width="39" Height="39" Source="Brand.png" RenderOptions.BitmapScalingMode="HighQuality"/>
      <StackPanel Margin="11,0,0,0">
-      <TextBlock FontWeight="Bold" FontSize="20">Watt-Studio   <Run Foreground="#8496AC" FontWeight="Normal" Text="/"/>   <Run Foreground="#45DFC1" Text="Compare"/></TextBlock>
-      <TextBlock FontSize="12" Foreground="#B6C5D8" Text="Wattage Analysis &amp; Trainer Testing Studio"/>
+      <TextBlock FontWeight="Bold" FontSize="20">Watt-Studio   <Run Foreground="{StaticResource Muted}" FontWeight="Normal" Text="/"/>   <Run Foreground="{StaticResource Rust}" Text="Compare"/></TextBlock>
+      <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Text="Wattage Analysis &amp; Trainer Testing Studio"/>
      </StackPanel>
     </StackPanel>
    </DockPanel>
   </Border>
-  <Grid Margin="20,18">
+  <Grid Margin="15,14">
    <Grid.ColumnDefinitions><ColumnDefinition Width="270"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <DockPanel>
     <StackPanel DockPanel.Dock="Top">
      <TextBlock x:Name="CountText" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
      <Button x:Name="Align" Click="AlignmentClick" Margin="0,0,0,6"/>
-     <TextBlock x:Name="AlignHint" TextWrapping="Wrap" Foreground="#A1B0C4" FontSize="12" Margin="0,2,0,12"/>
+     <TextBlock x:Name="AlignHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,12"/>
     </StackPanel>
-    <TextBlock DockPanel.Dock="Bottom" Text="Select a reference using the circles. Positive offsets move a file later." TextWrapping="Wrap" Foreground="#A1B0C4" FontSize="12" Margin="2,8,2,0"/>
+    <TextBlock DockPanel.Dock="Bottom" Text="Select a reference using the circles. Positive offsets move a file later." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,8,2,0"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
    </DockPanel>
    <Grid Grid.Column="2">
@@ -40,27 +41,29 @@
         <Button x:Name="Delta" Click="DiffClick" Margin="4,0,12,0" Padding="12,6"/>
         <Button x:Name="SmoothButton" Click="SmoothClick" Padding="10,6"/>
        </StackPanel>
-       <Button x:Name="SelectMetric" Click="MetricClick" HorizontalAlignment="Left" Padding="12,6" FontSize="15" Foreground="#45DFC1" MaxWidth="270"/>
+       <Button x:Name="FieldsButton" Content="Fields" Click="FieldsClick" Margin="0,0,6,0" Padding="10,6"/>
+       <Button x:Name="SelectMetric" Click="MetricClick" HorizontalAlignment="Left" Padding="10,6" FontSize="14" Foreground="{StaticResource Rust}" MaxWidth="270"/>
       </DockPanel>
       <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+       <CheckBox x:Name="MapToggle" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,5,0" Content="OpenStreetMap" ToolTip="Load online map tiles. This sends visible map areas to OpenStreetMap." Click="MapToggleClick" Visibility="Collapsed"/>
        <Button x:Name="Reset" Click="ResetClick" Content="Reset range" DockPanel.Dock="Right" Style="{StaticResource Ghost}"/>
-       <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12" Foreground="#A1B0C4" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
       <Grid>
        <local:Plot x:Name="Graph"/>
        <local:TrackView x:Name="Map" Visibility="Collapsed"/>
-       <TextBlock x:Name="Empty" Foreground="#B6C5D8" Background="#141E2D" Padding="14,10" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <TextBlock x:Name="Empty" Foreground="{StaticResource Muted}" Background="{StaticResource Paper}" Padding="14,10" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Grid>
      </DockPanel>
     </Border>
     <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="16,12,16,12">
      <StackPanel>
       <DockPanel>
-       <TextBlock x:Name="Summary" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-       <TextBlock x:Name="Interval" Foreground="#A1B0C4" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
+       <TextBlock x:Name="Summary" Style="{StaticResource SectionTitle}"/>
+       <TextBlock x:Name="Interval" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
       </DockPanel>
       <ScrollViewer x:Name="TableScroll" VerticalScrollBarVisibility="Auto" MaxHeight="190" Margin="0,10,0,6"><StackPanel x:Name="Table"/></ScrollViewer>
-      <TextBlock x:Name="Footer" FontSize="12" TextWrapping="Wrap" Foreground="#A1B0C4"/>
+      <TextBlock x:Name="Footer" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
      </StackPanel>
     </Border>
    </Grid>

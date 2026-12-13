@@ -18,7 +18,9 @@ sealed class Receivers : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Content = content; blocked = hasBle;
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
+        blocked = hasBle;
         Refresh();
     }
     static TextBlock Text(string msg, int size = 14, Brush? color = null) => new()
@@ -30,13 +32,13 @@ sealed class Receivers : Window
         content.Children.Add(Text("Windows uses one Bluetooth radio across all apps. Switching disconnects Bluetooth devices, including keyboards and mice. Have a wired input device available.", 14, Theme.Sub));
         var radios = Radio.List();
         var active = radios.FirstOrDefault(r => r.Active);
-        if (radios.Length == 0) content.Children.Add(Text("No USB Bluetooth radios found. Windows manages the default adapter.", 14, Theme.Colors[1]));
+        if (radios.Length == 0) content.Children.Add(Text("No USB Bluetooth radios found. Windows manages the default adapter.", 14, Theme.Warning));
         foreach (var radio in radios)
         {
             var line = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
             var label = new StackPanel();
             label.Children.Add(Text(radio.Name, 15));
-            var detail = Text(radio.Description, 13, radio.Active ? Theme.Mint : Theme.Colors[1]);
+            var detail = Text(radio.Description, 13, radio.Active ? Theme.Success : Theme.Warning);
             detail.Margin = new Thickness(0);
             label.Children.Add(detail);
             if (!radio.Active && active != null)
@@ -49,10 +51,10 @@ sealed class Receivers : Window
             line.Children.Add(label);
             content.Children.Add(new Border { Child = line, Style = (Style)FindResource("Panel"), Padding = new Thickness(14, 3, 14, 3), Margin = new Thickness(0, 2, 0, 6), ToolTip = radio.Id });
         }
-        if (blocked) content.Children.Add(Text("Remove live BLE meters before switching.", 13, Theme.Colors[1]));
+        if (blocked) content.Children.Add(Text("Remove live BLE sensors before switching.", 13, Theme.Warning));
         else if (radios.Length > 1) content.Children.Add(Text("Requires administrator approval. Confirm within 25 seconds to keep the change. Windows may be unable to start an adapter with a driver error.", 13, Theme.Sub));
         content.Children.Add(Text("ANT+ receiver", 18));
-        content.Children.Add(Text("In Add meter, choose Scan ANT+ to listen with an ANT USB Stick 2 or USB-m. You can use ANT+ alongside Bluetooth and DirCon.", 14, Theme.Sub));
+        content.Children.Add(Text("In Add sensor, choose Scan ANT+ to listen with an ANT USB Stick 2 or USB-m. You can use ANT+ alongside Bluetooth and DirCon.", 14, Theme.Sub));
         var close = new Button { Content = "Done", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 88 };
         close.Click += (_, _) => Close();
         content.Children.Add(close);
