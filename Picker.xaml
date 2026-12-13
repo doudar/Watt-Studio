@@ -1,0 +1,57 @@
+<Window x:Class="WattStudio.Picker" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource {x:Type Window}}" Title="Add meter" Width="575" Height="655" WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+    <DockPanel Margin="23,20">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Add a power meter" FontWeight="SemiBold" FontSize="22"/>
+            <TextBlock Text="Spin the pedals or wake your trainer to make it discoverable." Foreground="#A1B0C4" Margin="0,6,0,16"/>
+            <DockPanel Margin="0,0,0,9">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Nearby meters" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <Button x:Name="ScanAnt" Click="AntClick" Content="Scan ANT+" Margin="15,0,0,0" Padding="12,5"/>
+                </StackPanel>
+                <CheckBox VerticalAlignment="Center" x:Name="Other" Content="Show other BLE devices" Foreground="#BAC9DC" HorizontalAlignment="Right" Click="OtherClick"/>
+            </DockPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="AntStatus" FontSize="12" Foreground="#45DFC1" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="Status" FontSize="12" Foreground="#A1B0C4" Margin="0,6,0,12" TextWrapping="Wrap" Text="Scanning Bluetooth and the local network…"/>
+            <TextBlock Text="Manual DirCon connection" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Width="88" Margin="12,0,0,0">
+                    <TextBlock Text="Port" Foreground="#A1B0C4" FontSize="12" Margin="0,0,0,4"/>
+                    <TextBox x:Name="Port" Text="8081" MaxLength="5"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="IP address or hostname" Foreground="#A1B0C4" FontSize="12" Margin="0,0,0,4"/>
+                    <TextBox x:Name="Host" MaxLength="255" TextChanged="HostChanged"/>
+                </StackPanel>
+            </DockPanel>
+            <TextBlock Text="Display name (optional)" Foreground="#A1B0C4" FontSize="12" Margin="0,12,0,4"/>
+            <TextBox x:Name="Alias" MaxLength="45"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,19,0,0">
+                <Button IsCancel="True" Content="Cancel" Style="{StaticResource Ghost}" Margin="0,0,12,0"/>
+                <Button IsDefault="True" Content="Connect" Style="{StaticResource Primary}" Click="Connect"/>
+            </StackPanel>
+        </StackPanel>
+        <ListBox x:Name="Nearby" Background="#101926" BorderBrush="#304158" Foreground="#EFF4FC" SelectionChanged="Picked" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="10,7"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#213347"/></Trigger>
+                                    <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#1D494D"/></Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+    </DockPanel>
+</Window>

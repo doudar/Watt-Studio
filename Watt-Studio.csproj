@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Watt-Studio.ico</ApplicationIcon>
+    <Version>1.3.0</Version>
+    <RootNamespace>WattStudio</RootNamespace>
+    <AssemblyName>Watt-Studio</AssemblyName>
+    <Product>Watt-Studio</Product>
+    <Title>Watt-Studio</Title>
+    <Description>Wattage Analysis &amp; Trainer Testing Studio</Description>
+  </PropertyGroup>
+  <ItemGroup><Resource Include="Brand.png" /></ItemGroup>
+</Project>

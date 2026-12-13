@@ -1,0 +1,99 @@
+<Window x:Class="WattStudio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WattStudio"
+ Style="{StaticResource {x:Type Window}}" Title="Watt-Studio 1.3  ·  Wattage Analysis &amp; Trainer Testing Studio (WATTS)" Width="1220" Height="810" MinWidth="980" MinHeight="650" WindowStartupLocation="CenterScreen">
+ <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#111A28" BorderThickness="0,0,0,1" BorderBrush="#263344" Padding="22,13">
+        <DockPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Width="41" Height="41" Source="Brand.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                    <TextBlock FontWeight="Bold" FontSize="22"><Run Text="Watt"/><Run Foreground="#45DFC1" Text="-Studio"/></TextBlock>
+                    <TextBlock x:Name="Expansion" FontSize="13" Foreground="#B6C5D8" Margin="0,1,0,0"><TextBlock.Resources><Style x:Key="Initial" TargetType="Run"><Setter Property="Foreground" Value="#45DFC1"/><Setter Property="FontWeight" Value="Bold"/></Style></TextBlock.Resources><Run Style="{StaticResource Initial}" Text="W"/>attage <Run Style="{StaticResource Initial}" Text="A"/>nalysis &amp; <Run Style="{StaticResource Initial}" Text="T"/>rainer <Run Style="{StaticResource Initial}" Text="T"/>esting <Run Style="{StaticResource Initial}" Text="S"/>tudio</TextBlock>
+                </StackPanel>
+            </StackPanel>
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="ReceiverButton" Style="{StaticResource Ghost}" Click="ReceiverClick" Content="Receivers" Margin="0,0,5,0"/>
+                <Button x:Name="OpenButton" Style="{StaticResource Ghost}" Click="OpenClick">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8E5;" Margin="0,2,8,0"/><TextBlock Text="Open CSV"/></StackPanel>
+                </Button>
+                <Button x:Name="ExportButton" Style="{StaticResource Ghost}" Click="ExportClick" Margin="5,0,0,0" ToolTip="Export the visible time range">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" Margin="0,2,8,0"/><TextBlock Text="Export CSV"/></StackPanel>
+                </Button>
+                <Border Width="1" Height="28" Background="#304158" Margin="17,0,22,0"/>
+                <TextBlock x:Name="Mode" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="#A1B0C4"/>
+                <TextBlock x:Name="TimerLabel" VerticalAlignment="Center" Margin="14,0,20,0" FontSize="20" FontFamily="Consolas" Text="00:00:00"/>
+                <Button x:Name="RecordButton" MinWidth="140" Style="{StaticResource Primary}" Click="RecordClick"/>
+            </StackPanel>
+            </Viewbox>
+        </DockPanel>
+    </Border>
+    <Grid Background="#0C131F"><Grid x:Name="Welcome">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,24">
+            <Canvas Width="490" Height="158">
+                <Path Data="M0 25 H490 M0 65 H490 M0 105 H490 M0 145 H490 M45 3 V155 M125 3 V155 M205 3 V155 M285 3 V155 M365 3 V155 M445 3 V155" Stroke="#1F2E40"/>
+                <Path Data="M4 125 L22 122 34 126 44 121 66 122 83 82 92 86 106 80 122 86 147 80 164 102 183 101 192 106 212 99 228 39 237 45 257 36 269 41 284 39 301 98 318 97 330 103 346 95 360 99 375 62 390 64 406 57 416 65 436 59 451 118 471 112 486 117" Stroke="#A799FF" StrokeThickness="2.5" StrokeLineJoin="Round"/>
+                <Path Data="M4 113 L20 116 34 111 44 115 62 111 79 72 91 68 111 74 125 69 147 74 163 91 180 92 190 85 210 91 226 24 238 31 255 23 264 28 281 24 299 84 312 89 329 84 342 88 357 82 373 48 386 46 402 52 412 45 435 49 448 105 470 101 486 104" Stroke="#45DFC1" StrokeThickness="3" StrokeLineJoin="Round"/>
+                <Ellipse Fill="#45DFC1" Canvas.Left="251" Canvas.Top="19" Width="8" Height="8"/>
+                <Ellipse Fill="#A799FF" Canvas.Left="253" Canvas.Top="32" Width="8" Height="8"/>
+            </Canvas>
+            <TextBlock Text="Record and compare cycling power" HorizontalAlignment="Center" FontSize="32" FontWeight="SemiBold" Margin="0,24,0,10"/>
+            <TextBlock Text="Connect up to eight meters over Bluetooth LE, ANT+ or DirCon, or open a saved ride." HorizontalAlignment="Center" Foreground="#A1B0C4" FontSize="15"/>
+            <StackPanel Orientation="Horizontal" Margin="0,26,0,0" HorizontalAlignment="Center">
+                <Button Style="{StaticResource Primary}" Content="＋  Add meter" Click="AddClick" MinWidth="145"/>
+                <Button Content="Try demo" Click="DemoClick" Margin="12,0,0,0" MinWidth="116" FontSize="14"/>
+            </StackPanel>
+            <StackPanel Name="EarlierButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+        </StackPanel>
+    </Grid>
+    <Grid x:Name="Dashboard" Margin="20,18,20,14">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="1,0,0,14">
+                <Button x:Name="AddButton" DockPanel.Dock="Right" HorizontalAlignment="Right" Content="＋  Add meter" Click="AddClick" Padding="11,7"/>
+                <TextBlock Text="Meters" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock x:Name="Notice" Foreground="#A1B0C4" TextWrapping="Wrap" LineHeight="19" FontSize="13" Margin="3,12,3,9"/>
+                <Button x:Name="LeaveButton" Click="LeaveClick" Content="Exit demo" Margin="0,3,0,10"/>
+                <Button Click="FolderClick" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Padding="3,6">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xED25;" Margin="0,2,9,0"/><TextBlock Text="Recordings folder"/></StackPanel>
+                </Button>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Cards"/></ScrollViewer>
+        </DockPanel>
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="255"/><RowDefinition Height="14"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Style="{StaticResource Panel}" Padding="16,14,16,12">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <Border Background="#0C1421" CornerRadius="8" Padding="3" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal" x:Name="Views"/></Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Smoothing" Foreground="#A1B0C4" VerticalAlignment="Center" FontSize="13" Margin="0,0,10,0"/>
+                            <Border Background="#0C1421" CornerRadius="8" Padding="3"><StackPanel x:Name="Smooth" Orientation="Horizontal"/></Border>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <StackPanel x:Name="Ranges" Orientation="Horizontal" DockPanel.Dock="Right"/>
+                        <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12" Foreground="#A1B0C4" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <Grid>
+                        <local:Plot x:Name="Graph"/>
+                        <TextBlock x:Name="Waiting" Text="Waiting for power readings…" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#A1B0C4" Background="#141E2D" Padding="12,6"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="18,14,18,9">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,12">
+                        <TextBlock Text="Comparison" FontWeight="SemiBold" FontSize="17"/>
+                        <TextBlock x:Name="CompareHint" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#A1B0C4" FontSize="12"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="StatsScroll" MaxHeight="190"><StackPanel x:Name="Table"/></ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+ </Grid>
+ </DockPanel>
+</Window>

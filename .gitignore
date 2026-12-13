@@ -1,0 +1,30 @@
+# .NET build and editor output
+[Bb]in/
+[Oo]bj/
+publish/
+artifacts/
+.vs/
+.idea/
+*.user
+*.suo
+*.exe
+*.pdb
+*.zip
+*.wpftmp.csproj
+*_wpftmp.csproj
+
+# Local rides and self-test artifacts
+*.csv
+*.fit
+*.tcx
+Recordings/
+TestRides/
+test-result.txt
+ANT-test.txt
+scan-test.txt
+/welcome.png
+/demo.png
+/comparison.png
+/receivers.png
+/picker.png
+/ant-review.png
