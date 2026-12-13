@@ -52,3 +52,8 @@ Raw/
 /visibility.json
 /report.html
 /analysis.html
+__pycache__/
+*.pyc
+*.msi
+*.pkg
+*.deb

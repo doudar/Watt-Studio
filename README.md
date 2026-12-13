@@ -1,14 +1,22 @@
-# Watt-Studio 2.0.1
+# Watt-Studio
 
 **WATTS** stands for **W**attage **A**nalysis & **T**rainer **T**esting **S**tudio.
 
-Watt-Studio is a Windows recorder and activity analyzer for cycling and running. Record up to eight sensors, overlay their readings and measure the difference against a reference meter over any interval.
+Watt-Studio is a cycling and running recorder and activity analyzer for Windows, macOS and Linux. Record up to eight sensors, overlay their readings and measure the difference against a reference meter over any interval.
 
 ![Watt-Studio comparing three simulated power meters](docs/dashboard.png)
 
 ## Get started
 
-Use 64-bit Windows 10 (version 2004 or later) or Windows 11. [Build from source](#building-from-source) and launch `Watt-Studio.exe`. The published app includes its runtime. Select **Try a demo ride** to explore the graphs without any hardware.
+Choose your installer from the [latest release](https://github.com/doudar/Watt-Studio/releases/latest). Each package includes the .NET runtime. Choose **Try a demo ride** to explore the graphs without hardware.
+
+| System | Installer | Setup |
+| --- | --- | --- |
+| Windows 10 version 2004 or later and Windows 11, x64 | `win-x64.msi` | Installs for your account and adds a Start menu shortcut. |
+| macOS, Apple Silicon or Intel | `osx-arm64.pkg` or `osx-x64.pkg` | Installs in Applications. Allow Bluetooth and local network access for sensor discovery. |
+| Debian or Ubuntu desktop, x64 | `linux-x64.deb` | Use `sudo apt install ./Watt-Studio-*-linux-x64.deb` in the download directory. Bluetooth uses BlueZ. The desktop requires X11 or XWayland. |
+
+Current packages have no publisher certificate. The macOS app has an ad hoc signature and is not notarized. The operating system may warn or block installation. Verify the installer against the published `SHA256SUMS.txt` before installing.
 
 ## Configure the dashboard
 
@@ -64,7 +72,7 @@ Compare up to eight sources. Each column of a native recording CSV counts as a s
 
 ## Opening rides from CrankDelta or MeterScope
 
-Finish any recording and close the old app before connecting the same meters. Watt-Studio reads earlier session CSVs directly. The welcome screen shows **Open CrankDelta ride** or **Open MeterScope ride** for each earlier recordings folder it finds under Documents. **Open CSV** also accepts these files. The original rides and raw logs stay in place. New recordings go to Documents\Watt-Studio\Recordings.
+Finish any recording and close the old app before connecting the same meters. Watt-Studio reads earlier session CSVs directly. The welcome screen shows **Open CrankDelta ride** or **Open MeterScope ride** for each earlier recordings folder it finds under Documents. **Open CSV** also accepts these files. The original rides and raw logs stay in place. New recordings go to `Documents/Watt-Studio/Recordings`.
 
 ## First ride
 
@@ -76,11 +84,13 @@ Finish any recording and close the old app before connecting the same meters. Wa
 
 ## Receivers
 
-**Bluetooth**. Use **Receivers** to see your Windows USB Bluetooth radios and the active adapter. Several meters can share this radio. Windows uses one Bluetooth radio at a time across the PC. See [Microsoft Bluetooth FAQ](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/bluetooth-faq).
+On macOS and Linux the system selects the Bluetooth adapter. The app bundles a sensor helper for CoreBluetooth or BlueZ and local network discovery. You do not need a separate Python installation.
 
-**Changing Bluetooth receivers**. Finish recording and remove live BLE meters first. Have a wired keyboard or mouse available. Choosing **Switch** prompts for administrator permission and confirmation. This changes the Windows device configuration and disconnects Bluetooth peripherals across applications. Watt-Studio disables the previous radio and enables the selected one. If it starts, choose **Keep receiver** within 25 seconds to leave the new radio enabled and the previous one disabled. On failure, cancellation after switching or timeout, the app attempts to disable the selected radio and re-enable the previous one. A driver error or restart requirement can prevent the change or recovery. If necessary, re-enable the original radio under Bluetooth in Device Manager. Selecting a receiver does not install drivers.
+**Windows Bluetooth**. Use **Receivers** to see your Windows USB Bluetooth radios and the active adapter. Several meters can share this radio. Windows uses one Bluetooth radio at a time across the PC. See [Microsoft Bluetooth FAQ](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/bluetooth-faq).
 
-**ANT+**. Plug in a Garmin/Dynastream ANT USB Stick 2 (0FCF:1008) or ANT USB-m (0FCF:1009) with the 64-bit libusb0 driver. Close other software using the stick. From **Add sensor**, choose **Scan ANT+**. The app opens the first compatible stick and shares its continuous receive scan across ANT+ meters. The receiver is released after closing the picker and removing the last ANT+ meter. You can record BLE, ANT+ and DirCon together.
+**Changing Windows Bluetooth receivers**. Finish recording and remove live BLE meters first. Have a wired keyboard or mouse available. Choosing **Switch** prompts for administrator permission and confirmation. This changes the Windows device configuration and disconnects Bluetooth peripherals across applications. Watt-Studio disables the previous radio and enables the selected one. If it starts, choose **Keep receiver** within 25 seconds to leave the new radio enabled and the previous one disabled. On failure, cancellation after switching or timeout, the app attempts to disable the selected radio and re-enable the previous one. A driver error or restart requirement can prevent the change or recovery. If necessary, re-enable the original radio under Bluetooth in Device Manager. Selecting a receiver does not install drivers.
+
+**ANT+**. Plug in a Garmin/Dynastream ANT USB Stick 2 (0FCF:1008) or ANT USB-m (0FCF:1009) and use the Garmin 64-bit libusb0 driver on Windows. Linux uses libusb-1.0 and requires access to the USB device. On macOS install libusb with Homebrew for ANT+ support. Close other software using the stick. From **Add sensor**, choose **Scan ANT+**. The app opens the first compatible stick and shares its continuous receive scan across ANT+ meters. The receiver is released after closing the picker and removing the last ANT+ meter. You can record BLE, ANT+ and DirCon together.
 
 Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torque (18). Torque-derived watts use changes in accumulated torque and period. The first torque message establishes a baseline. FE-C trainers use instantaneous watts on page 25. A device sending both profiles may appear twice. Additional profiles include heart rate, speed, cadence and combined speed/cadence. Crank torque frequency alone is unsupported. As with BLE, quiet periods may leave gaps. ANT+ mode sends no calibration or resistance instructions to the sensors.
 
@@ -95,7 +105,7 @@ Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torqu
 
 ## Files
 
-**Recordings folder** opens Documents\Watt-Studio\Recordings. Keep the session files and subfolders together. The main CSV stores UTC, elapsed seconds and one column per meter. Multiple samples in one second are averaged. Missing values are blank. A measured zero remains zero. The last bin can be partial. **Export CSV** saves the current visible range, preserving original timestamps.
+**Recordings folder** opens `Documents/Watt-Studio/Recordings`. Keep the session files and subfolders together. The main CSV stores UTC, elapsed seconds and one column per meter. Multiple samples in one second are averaged. Missing values are blank. A measured zero remains zero. The last bin can be partial. **Export CSV** saves the current visible range, preserving original timestamps.
 
 The Telemetry subfolder holds a corresponding JSONL file with all other one-second measurements, units and sensor details, including hidden fields. Reopening the original CSV automatically reads the matching telemetry. If this file is absent, only the original power columns are available. Use **Export CSV** for a standalone table of all recorded fields or a power-only file. Only the power-only format and original session CSVs are suitable for opening as native recordings.
 
@@ -103,27 +113,35 @@ The Raw subfolder includes a packet CSV of sensor payload bytes and any individu
 
 ## Connections
 
-Watt-Studio can subscribe to multiple measurements from a device. Supported BLE data includes Cycling Power, heart rate, CSC, running speed and cadence, battery, FTMS bike, treadmill, rower, cross trainer, stair and step climbers, environmental measurements and Location and Speed. Enter the wheel circumference when adding a wheel sensor. Left/right watts are derived when the device identifies a balance side and supplies total power. Device support varies. Unknown notifications from supported fitness devices are inspectable as bytes. Undocumented vendor-specific protocols are not automatically converted into measurements. It does not send trainer control commands. Some FTMS devices omit instantaneous power. The app retries dropped connections. Windows discovery uses BLE advertisements and DNS-SD for _wahoo-fitness-tnp._tcp on the local network.
+Watt-Studio can subscribe to multiple measurements from a device. Supported BLE data includes Cycling Power, heart rate, CSC, running speed and cadence, battery, FTMS bike, treadmill, rower, cross trainer, stair and step climbers, environmental measurements and Location and Speed. Enter the wheel circumference when adding a wheel sensor. Left/right watts are derived when the device identifies a balance side and supplies total power. Device support varies. Unknown notifications from supported fitness devices are inspectable as bytes. Undocumented vendor-specific protocols are not automatically converted into measurements. It does not send trainer control commands. Some FTMS devices omit instantaneous power. The app retries dropped connections. Discovery uses BLE advertisements and DNS-SD for `_wahoo-fitness-tnp._tcp` on the local network.
 
 ## Building from source
 
-Use the .NET 9 SDK on Windows x64. From the repository root, run the following commands in PowerShell. The first restore needs access to NuGet.
+The Avalonia desktop app shares its UI, sensor decoders, recorder, importers, analysis and reports between operating systems. Windows uses WinRT for Bluetooth. The macOS and Linux builds use a bundled Bleak and zeroconf process for device I/O.
 
-```powershell
-dotnet publish .\Watt-Studio.csproj -c Release -o .\publish
-.\publish\Watt-Studio.exe
+Install the .NET 9 SDK and run the following from the repository root on the target OS. NuGet access is required on the first build.
+
+```sh
+dotnet publish Watt-Studio.csproj -c Release -o artifacts/publish
 ```
+
+On macOS and Linux, also install Python 3.12 with venv, and run `python3.12 packaging/sensors/build.py --output artifacts/publish/sensors` before using hardware. On Linux, install binutils for PyInstaller. Launch `Watt-Studio` or `Watt-Studio.exe` in the publish directory. For macOS Bluetooth access, build the app bundle using the macOS packaging script so it contains the permission descriptions.
+
+## Continuous integration and releases
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) tests branch pushes and pull requests on Windows, Linux, and both Mac architectures. Each job publishes a self-contained application, runs the headless checks and builds an installer. The [Windows](packaging/windows/build.ps1), [Linux](packaging/linux/build.sh) and [macOS](packaging/macos/build.sh) scripts are also usable on their respective hosts.
+
+A push to `main` or a manual run on `main` publishes after every platform passes. Other branches and pull requests only produce temporary workflow artifacts. The release job tags the tested commit, uploads all four installers and checksums to a draft, then publishes the GitHub Release. Only that job has repository write permission.
+
+The first tag uses the project version. The next release increments the patch number of the highest stable `vX.Y.Z` tag. Raise `Version` in `Watt-Studio.csproj` to start a new minor or major series. A rerun reuses an existing tag for that commit and skips an already published release.
 
 ## Tests
 
-The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, local DirCon servers, simulated BLE and ANT+ messages, synthetic map responses, comparison analysis and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. Run it from a scratch folder to keep the example recordings and screenshots together.
+The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, local DirCon servers, simulated BLE and ANT+ messages, synthetic map responses, comparison analysis and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. With PowerShell 7, use the following commands. Each self-test creates an isolated directory under `artifacts/tests` for example recordings and screenshots.
 
 ```powershell
-$exe = (Resolve-Path .\publish\Watt-Studio.exe).Path
-$folder = New-Item -ItemType Directory -Force .\artifacts\tests
-$test = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $folder.FullName -WindowStyle Hidden -Wait -PassThru
-Get-Content .\artifacts\tests\test-result.txt
-if ($test.ExitCode -ne 0) { throw 'Watt-Studio self-test failed.' }
+./scripts/self-test.ps1 -PublishDir ./artifacts/publish
+./scripts/version.tests.ps1
 ```
 
 These optional environment variables enable additional checks.

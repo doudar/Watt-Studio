@@ -1,0 +1,49 @@
+Watt-Studio desktop UI and rendering components
+
+The package versions below come from the resolved NuGet dependencies.
+The installed components vary by operating system and architecture.
+
+Avalonia 11.3.23
+Copyright 2013-2026 © The AvaloniaUI Project
+Avalonia, Avalonia.Desktop, Avalonia.Fonts.Inter, Avalonia.FreeDesktop,
+Avalonia.Headless, Avalonia.Native, Avalonia.Remote.Protocol, Avalonia.Skia,
+Avalonia.Themes.Fluent, Avalonia.Win32 and Avalonia.X11.
+https://github.com/AvaloniaUI/Avalonia/tree/03bd7e694d8ae1247663b8a9a36f536f785c2bd3
+See Avalonia-license.txt and Avalonia-third-party-notices.txt.
+
+Avalonia.Controls.DataGrid 11.3.13
+Copyright 2013-2026 © The AvaloniaUI Project
+https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid/tree/f5a676546cbe80f7ecbf0908336d3f29bd494c75
+See Avalonia-license.txt.
+
+Avalonia.Angle.Windows.Natives 2.1.25547.20250602
+Copyright 2013-2025 © The AvaloniaUI Project
+https://github.com/AvaloniaUI/angle/tree/cb8b4e1307a9d8f5ff56b8c5973bea4158ffead8
+See ANGLE-license.txt from the NuGet package.
+
+Inter 3.019 fonts included in Avalonia.Fonts.Inter
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+https://github.com/rsms/inter/blob/v3.19/LICENSE.txt
+See Inter-font-license.txt.
+
+MicroCom.Runtime 0.11.0
+Copyright 2021 © Nikita Tsukanov
+https://github.com/kekekeks/MicroCom
+See MicroCom.Runtime-license.txt.
+
+Tmds.DBus.Protocol 0.21.3
+https://github.com/tmds/Tmds.DBus/tree/8cb04f66c330b64244e996ff68f685f27f7381a0
+See Tmds.DBus.Protocol-license.txt.
+
+SkiaSharp 2.88.9 and HarfBuzzSharp 8.3.1.1
+© Microsoft Corporation. All rights reserved.
+Includes platform-specific NativeAssets for Windows, macOS and Linux.
+https://github.com/mono/SkiaSharp
+See SkiaSharp-HarfBuzzSharp-license.txt and
+SkiaSharp-HarfBuzzSharp-third-party-notices.txt from the NuGet packages.
+
+System.IO.Pipelines 8.0.0
+© Microsoft Corporation. All rights reserved.
+https://github.com/dotnet/runtime/tree/5535e31a712343a63f5d7d796cd874e563e5ac14
+See dotnet-license.txt and System.IO.Pipelines-third-party-notices.txt
+from the NuGet package.

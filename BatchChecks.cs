@@ -1,6 +1,3 @@
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
-
 namespace WattStudio;
 
 partial class MainWindow
@@ -37,7 +34,7 @@ partial class MainWindow
         Verify(meters.Count == 4 && started.Count == 3, "oversized batch rejected intact");
         AddSensors(overflow[..^1], started.Add);
         Verify(n == Picker.MaxSensors && started.Count == Picker.MaxSensors - 1
-            && AddButton.Visibility == Visibility.Collapsed, "fill all remaining sensor slots");
+            && AddButton.IsVisible == false, "fill all remaining sensor slots");
         foreach (var meter in meters) meter.Dispose();
         meters.Clear();
         ResetLive();
@@ -61,37 +58,30 @@ partial class Picker
         picker.Found(trainer, true);
         picker.AntFound(new(11, 12345, 212));
         picker.AntFound(new(17, 12345, 215));
-        Expect(picker.Nearby.Items.Count == 5 && !picker.ConnectButton.IsEnabled, "independent ANT profiles and empty selection");
+        Expect(picker.Nearby.Children.Count == 5 && !picker.ConnectButton.IsEnabled, "independent ANT profiles and empty selection");
 
-        ListBoxItem Row(Source src) => picker.devices[src.Key];
-        TextBox Editor(Source src, string name) => (TextBox)Row(src).Template.FindName(name, Row(src));
-        // Exercise the actual checkbox template without taking desktop focus.
-        static void Toggle(ListBoxItem item)
-        {
-            var box = (CheckBox)item.Template.FindName("SelectSensor", item);
-            var peer = new CheckBoxAutomationPeer(box);
-            ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)!).Toggle();
-        }
+        Choice Row(Source src) => picker.devices[src.Key];
+        static void Toggle(Choice item) => item.Toggle.IsChecked = !item.IsSelected;
         MainWindow.Render(picker, "picker", 674, 610);
         Toggle(Row(pedals));
         Toggle(Row(strap));
         Toggle(Row(trainer));
-        Expect(picker.Nearby.SelectedItems.Count == 3, "multi-select via checkboxes");
+        Expect(picker.chosen.Count == 3, "multi-select via checkboxes");
         MainWindow.Render(picker, "picker", 674, 610);
-        Editor(pedals, "Alias").Text = "Road bike";
-        Editor(pedals, "Wheel").Text = "2120";
-        Editor(trainer, "Wheel").Text = "0";
+        Row(pedals).Alias.Text = "Road bike";
+        Row(pedals).Wheel.Text = "2120";
+        Row(trainer).Wheel.Text = "0";
         picker.Found(pedals with { Name = "Power pedals" }, true);
         picker.Found(new("Speed sensor", Address: 0xAB0000000001), true);
-        Expect(picker.Nearby.SelectedItems.Count == 3 && picker.Nearby.Items.Count == 6, "scan updates preserve selection");
+        Expect(picker.chosen.Count == 3 && picker.Nearby.Children.Count == 6, "scan updates preserve selection");
         Expect(picker.CollectSelection() && picker.Results[0].Name == "Road bike" && picker.Results[0].WheelMm == 2120
             && picker.Results[1] == strap && picker.Results[2].WheelMm == 0, "independent aliases and wheel settings");
         MainWindow.Render(picker, "picker", 674, 610);
         Toggle(Row(strap));
-        Expect(!Row(strap).IsSelected && picker.Nearby.SelectedItems.Count == 2, "deselect just one");
-        Editor(trainer, "Wheel").Text = "12";
+        Expect(!Row(strap).IsSelected && picker.chosen.Count == 2, "deselect just one");
+        Row(trainer).Wheel.Text = "12";
         Expect(!picker.CollectSelection(), "invalid settings block the entire batch");
-        Editor(trainer, "Wheel").Text = "2105";
+        Row(trainer).Wheel.Text = "2105";
         var unknown = new Source("Other BLE", Address: 0xAC0000000001);
         picker.Found(unknown, false);
         picker.Other.IsChecked = true;
@@ -99,15 +89,15 @@ partial class Picker
         Row(unknown).IsSelected = true;
         picker.Other.IsChecked = false;
         picker.UpdateSelection();
-        Expect(Row(unknown).Visibility == Visibility.Visible && picker.Nearby.SelectedItems.Count == 3, "checked sensor survives filtering");
+        Expect(Row(unknown).Row.IsVisible && picker.chosen.Count == 3, "checked sensor survives filtering");
 
         picker.Manual.IsExpanded = true;
         picker.Host.Text = trainer.Host;
-        Expect(picker.SelectManual() && picker.Nearby.SelectedItems.Count == 3, "deduplicate discovered endpoint");
+        Expect(picker.SelectManual() && picker.chosen.Count == 3, "deduplicate discovered endpoint");
         picker.Host.Text = "192.0.2.11";
         Expect(picker.CollectSelection() && picker.Results.Count == 4 && picker.Results[^1].Host == "192.0.2.11", "manual and scanned together");
-        picker.Nearby.UnselectAll();
-        Expect(!picker.ConnectButton.IsEnabled && Row(unknown).Visibility == Visibility.Collapsed, "clear selection");
+        picker.Clear(picker, new());
+        Expect(!picker.ConnectButton.IsEnabled && Row(unknown).Row.IsVisible == false, "clear selection");
         picker.Close();
 
         var existing = Enumerable.Range(1, 7).Select(i => new Meter(new Source($"Trainer {i}", $"device{i}"))).ToArray();
@@ -116,10 +106,10 @@ partial class Picker
         last.Found(strap, true);
         last.Found(pedals, true);
         last.devices[strap.Key].IsSelected = true;
-        Expect(last.devices.Count == 2 && !last.devices[pedals.Key].IsEnabled && last.CollectSelection()
+        Expect(last.devices.Count == 2 && !last.devices[pedals.Key].Row.IsEnabled && last.CollectSelection()
             && last.Results.Single() == strap, "only remaining slot allowed");
         last.devices[strap.Key].IsSelected = false;
-        Expect(last.devices[pedals.Key].IsEnabled, "deselection frees a slot");
+        Expect(last.devices[pedals.Key].Row.IsEnabled, "deselection frees a slot");
         last.Close();
         foreach (var meter in existing) meter.Dispose();
     }

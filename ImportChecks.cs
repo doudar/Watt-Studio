@@ -109,9 +109,12 @@ public partial class CompareWindow
         w.sources[1].Shift = -2;
         w.Choose(Metric.Running);
         MainWindow.Render(w, "activities", 1200, 760);
+        var details = w.FieldDetails();
+        MainWindow.Render(details, "field-details", 920, 510);
+        details.Close();
         w.Choose(Metric.Gps);
         MainWindow.Render(w, "routes", 1200, 760);
-        Expect(w.MapToggle.Visibility == Visibility.Visible && !w.Map.ShowMap, "map tiles are opt-in");
+        Expect(w.MapToggle.IsVisible && !w.Map.ShowMap, "map tiles are opt-in");
         Expect(double.IsFinite(w.data!.DistanceDelta(1, 0, 240)), "GPS path delta");
         w.visibility.SetOverride(w.sources[0].Name, Metric.Gps, false);
         w.UpdateVisibility();

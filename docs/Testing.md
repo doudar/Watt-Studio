@@ -1,4 +1,4 @@
-# Watt-Studio 2.0 • Sensor testing guide
+# Watt-Studio • Sensor testing guide
 
 ## A first comparison
 
@@ -39,7 +39,7 @@ The table records the decision from each round and the resulting implementation 
 
 ## Maps and files
 
-Open **GPS tracks** and turn on **OpenStreetMap** to show the street layer. Scroll to zoom, drag to pan and right-click to fit. A circle marks the first visible fix and a square marks the last. Turning the layer on sends tile requests for the visible area and your IP address to OpenStreetMap. Local route drawing remains available without internet. Tiles are cached under `%LOCALAPPDATA%\Watt-Studio\OSM`. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+Open **GPS tracks** and turn on **OpenStreetMap** to show the street layer. Scroll to zoom, drag to pan and right-click to fit. A circle marks the first visible fix and a square marks the last. Turning the layer on sends tile requests for the visible area and your IP address to OpenStreetMap. Local route drawing remains available without internet. Tiles are cached under the system’s local application data directory in `Watt-Studio/OSM`. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 Open the original session CSV to review all channels. Keep the matching `Telemetry` subfolder alongside it when moving recordings. The standalone all-field CSV is for spreadsheets. The `Raw` directory contains individual watts and packet data. Files may include location, device identifiers and health information. Review before sharing.
 

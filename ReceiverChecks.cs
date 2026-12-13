@@ -20,7 +20,7 @@ partial class MainWindow
             }
             try
             {
-                bool accepted = await SwitchRadio.Execute(a.Id, b.Id, (_, _) => scenario != "cancel", _ => scenario == "accept", Inventory, Change);
+                bool accepted = await SwitchRadio.Execute(a.Id, b.Id, (_, _) => Task.FromResult(scenario != "cancel"), _ => Task.FromResult(scenario == "accept"), Inventory, Change);
                 Verify(accepted == (scenario == "accept") && scenario != "error", "radio confirmation");
             }
             catch (IOException ex) when (scenario == "error" && ex.Message == "Simulated device error") { }

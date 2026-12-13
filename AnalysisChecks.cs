@@ -62,13 +62,13 @@ public partial class CompareWindow
         window.Pages.SelectedItem = window.PlotTab;
         MainWindow.Render(window, "scatter", 1024, 685);
         window.Agreement.IsChecked = true;
-        window.Agreement.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        window.Agreement.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MainWindow.Render(window, "agreement", 1024, 685);
         window.Pages.SelectedItem = window.PowerTab;
         MainWindow.Render(window, "efforts", 1024, 685);
         window.Pages.SelectedItem = window.EventsTab;
         MainWindow.Render(window, "events", 1024, 685);
-        window.JumpButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        window.JumpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Expect(window.FocusRange == (85, 109), "jump to missing data with context");
     }
 }

@@ -1,24 +1,32 @@
 global using System.IO;
 using System.Buffers.Binary;
 using System.Net.Sockets;
+#if WINDOWS
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Storage.Streams;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Enumeration;
+#endif
 
 namespace WattStudio;
+
+#if !WINDOWS
+enum BluetoothAddressType { Public, Random }
+#endif
 
 record Source(string Name, string Host = "", int Port = 8081, ulong Address = 0,
     BluetoothAddressType AddressType = BluetoothAddressType.Public, int AntId = 0, int AntType = 0, int WheelMm = 2105,
     short? Rssi = null, DateTimeOffset? AdvertisedAt = null)
 {
     public string Kind => AntId != 0 ? "ANT+" : Address != 0 ? "BLE" : Host != "" ? "DirCon" : "Demo";
-    public string Key => AntId != 0 ? $"ANT+ {AntType}/{AntId}" : Address != 0 ? Address.ToString("X12") : Host != "" ? $"{Host}:{Port}" : Name;
+    // CoreBluetooth identifies peripherals with a UUID instead of a MAC address.
+    public string? PeripheralId { get; init; }
+    public string Key => AntId != 0 ? $"ANT+ {AntType}/{AntId}" : Address != 0 ? PeripheralId ?? Address.ToString("X12") : Host != "" ? $"{Host}:{Port}" : Name;
     public string Label => $"{Name} [{Kind}]";
 }
 
-static class Power
+static partial class Power
 {
     public static Guid UUID(int n) => new($"{n:x8}-0000-1000-8000-00805f9b34fb");
     static readonly byte[] baseUuid = UUID(0).ToByteArray();
@@ -64,6 +72,7 @@ static class Power
     static bool Readable(Guid id) => Code(id) is 0x2a19 or 0x2a38 or 0x2a5d or >= 0x2a6c and <= 0x2a7b
         || GattDecoder.Identity.ContainsKey(Code(id));
 
+#if WINDOWS
     static byte[] Bytes(IBuffer value)
     {
         using var reader = DataReader.FromBuffer(value);
@@ -176,6 +185,7 @@ static class Power
     }
 
     static bool AccessFailure(Exception ex) => ex is UnauthorizedAccessException or System.Runtime.InteropServices.COMException;
+#endif
 
     public static async Task DirCon(Source src, Action<TelemetryFrame> sample, Action<string> state, CancellationToken ct)
     {
@@ -257,6 +267,7 @@ static class Power
     }
 }
 
+#if WINDOWS
 sealed class Discovery : IDisposable
 {
     BluetoothLEAdvertisementWatcher? ble;
@@ -312,3 +323,4 @@ sealed class Discovery : IDisposable
         try { dns?.Stop(); } catch { }
     }
 }
+#endif

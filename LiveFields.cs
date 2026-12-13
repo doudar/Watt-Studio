@@ -1,5 +1,3 @@
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using static WattStudio.Theme;
 
 namespace WattStudio;
@@ -16,28 +14,28 @@ partial class MainWindow
     bool Shown(int i, Metric field) => session.Has(i, field) && visibility.Visible(session.Names[i], field);
     int CountChannels() => session.Metrics.Sum(m => Enumerable.Range(0, n).Count(i => session.Has(i, m)));
     static string Caption(Metric m) => m == TelemetryMetrics.LeftPower || m == TelemetryMetrics.RightPower ? m.Name + " (derived)" : m.Name;
-    void FieldsClick(object sender, RoutedEventArgs e) => EditFields(null);
-    void EditFields(int? index)
+    void FieldsClick(object? sender, RoutedEventArgs e) => EditFields(null);
+    async void EditFields(int? index)
     {
         var fieldsForSource = session.Metrics.Where(m => index == null || session.Has(index.Value, m));
         var picker = new FieldPicker(this, visibility, fieldsForSource, index.HasValue ? session.Names[index.Value] : null);
         picker.Edited += () => customized = true;
-        picker.ShowDialog();
+        await picker.ShowDialog(this);
         Rebuild();
     }
-    void MetricClick(object sender, RoutedEventArgs e)
+    void MetricClick(object? sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = LiveMetric, Placement = PlacementMode.Bottom, MaxHeight = 420 };
+        var menu = new ContextMenu { Placement = PlacementMode.Bottom, MaxHeight = 420 };
         foreach (var m in fields)
         {
-            var item = new MenuItem { Header = m.ToString().Replace("_", "__"), IsChecked = m == selected, Padding = new Thickness(8, 5, 14, 5) };
+            var item = new MenuItem { Header = m.ToString().Replace("_", "__"), ToggleType = MenuItemToggleType.Radio, IsChecked = m == selected, Padding = new Thickness(8, 5, 14, 5) };
             item.Click += (_, _) => FocusField(m);
             menu.Items.Add(item);
         }
         if (fields.Length > 0) menu.Items.Add(new Separator());
         var choose = new MenuItem { Header = "Choose fields…" };
         choose.Click += FieldsClick; menu.Items.Add(choose);
-        menu.IsOpen = true;
+        menu.Open(LiveMetric);
     }
     void FocusField(Metric m)
     {
@@ -74,7 +72,7 @@ partial class MainWindow
             MaxWidth = 140,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        LiveMetric.ToolTip = fields.Length > 0 ? selected + " · Choose the comparison field" : "Choose fields";
+        ToolTip.SetTip(LiveMetric, fields.Length > 0 ? selected + " · Choose the comparison field" : "Choose fields");
         StatsTitle.Text = fields.Length > 0 ? "COMPARISON   /   " + Caption(selected) + (selected.Unit == "" ? "" : "  (" + selected.Unit + ")") : "COMPARISON";
         MorePlots.Children.Clear(); extraPlots.Clear();
         Graph.CursorMoved = SyncCursor;
@@ -84,12 +82,12 @@ partial class MainWindow
             {
                 Content = Caption(m) + "  (" + m.Unit + ")   ↑",
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Style = (Style)FindResource("Ghost"),
+                Classes = { "Ghost" },
                 Padding = new Thickness(4, 3, 5, 3),
-                ToolTip = "Compare this field in the main chart and table"
             };
+            ToolTip.SetTip(header, "Compare this field in the main chart and table");
             header.Click += (_, _) => FocusField(m);
-            MorePlots.Children.Add(new Border { Child = header, BorderBrush = Theme.Grid, BorderThickness = new Thickness(0, 1, 0, 0) });
+            MorePlots.Children.Add(new Border { Child = header, BorderBrush = WattStudio.Theme.Grid, BorderThickness = new Thickness(0, 1, 0, 0) });
             var plot = new Plot { Data = session.For(m), VisibleSeries = indices.Select(i => Shown(i, m)).ToArray(), LiveUnit = m.Unit };
             plot.CursorMoved = SyncCursor;
             plot.Changed = () => { Graph.Selection = plot.Selection; Refresh(); };
@@ -102,10 +100,10 @@ partial class MainWindow
         foreach (var plot in extraPlots.Prepend(Graph))
             if (plot != sender) { plot.LinkedTime = point; plot.InvalidateVisual(); }
     }
-    void ChartSizeChanged(object sender, SizeChangedEventArgs e) => ResizeCharts();
+    void ChartSizeChanged(object? sender, SizeChangedEventArgs e) => ResizeCharts();
     void ResizeCharts()
     {
-        var height = Math.Max(100, ChartScroll.ActualHeight - 1);
+        var height = Math.Max(100, ChartScroll.Bounds.Height - 1);
         // Fit whole graphs in the viewport. Keep the traces readable on small screens.
         int visible = Math.Min(extraPlots.Count + 1, Math.Max(1, (int)((height + 28) / 185)));
         Graph.Height = Math.Floor((height - (visible - 1) * 28) / visible);
@@ -128,10 +126,10 @@ partial class MainWindow
         {
             bool primary = readings.Count == 0;
             var line = new DockPanel { Margin = new Thickness(0, primary ? 3 : 0, 0, 1) };
-            var value = Label("—", primary ? 21 : 14, SeriesText[i], FontWeights.SemiBold);
+            var value = Label("—", primary ? 21 : 14, SeriesText[i], FontWeight.SemiBold);
             value.FontFamily = Mono; readings.Add(m, value);
             DockPanel.SetDock(value, Dock.Right); line.Children.Add(value);
-            var title = Label(Caption(m), 12, Sub); title.ToolTip = Caption(m); title.Margin = new Thickness(0, 0, 4, 0);
+            var title = Label(Caption(m), 12, Sub); ToolTip.SetTip(title, Caption(m)); title.Margin = new Thickness(0, 0, 4, 0);
             line.Children.Add(title);
             box.Children.Add(line);
         }
@@ -142,7 +140,7 @@ partial class MainWindow
         {
             var button = new Button
             {
-                Style = (Style)FindResource("Ghost"),
+                Classes = { "Ghost" },
                 Padding = new Thickness(4, 2, 5, 2),
                 FontSize = 12,
                 Content = name,
@@ -168,7 +166,7 @@ partial class MainWindow
                 {
                     var stats = session.For(m).Compare(i, i, first, end);
                     label.Text = stats.Count == 0 ? "—" : ValueText(m, stats.Average);
-                    label.ToolTip = $"Mean of {stats.Count} values in the visible interval";
+                    ToolTip.SetTip(label, $"Mean of {stats.Count} values in the visible interval");
                 }
                 state.Text = readings.Count == 0 ? "No visible fields" : "Interval averages";
                 continue;
@@ -181,12 +179,12 @@ partial class MainWindow
                 bool stale = !reading.Fresh;
                 label.Text = stale && m != TelemetryMetrics.Battery ? "—" : ValueText(m, reading.Value) + (stale ? " *" : "");
                 label.Foreground = stale ? Warning : SeriesText[i];
-                label.ToolTip = $"{Caption(m)} · Last {ValueText(m, reading.Value)} · {reading.Age:0.0} s ago";
+                ToolTip.SetTip(label, $"{Caption(m)} · Last {ValueText(m, reading.Value)} · {reading.Age:0.0} s ago");
             }
             state.Text = demo ? "Simulated" : meter.Source.Kind + "   ·   " +
                 (meter.Fresh ? "Live" : meter.Connected && latest.Count > 0 ? "No recent data" : meter.Status);
             state.Foreground = demo ? Sub : meter.Fresh ? Success : Warning;
-            state.ToolTip = $"{meter.Source.Key}   {meter.Details}";
+            ToolTip.SetTip(state, $"{meter.Source.Key}   {meter.Details}");
         }
         RecordButton.IsEnabled = Recording || review || meters.Any(m => m.Fresh || m.Connected);
     }

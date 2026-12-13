@@ -1,26 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win-'))">net9.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
+    <PublishSingleFile Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Watt-Studio.ico</ApplicationIcon>
-    <Version>2.0.1</Version>
+    <Version>2.1.0</Version>
     <RootNamespace>WattStudio</RootNamespace>
     <AssemblyName>Watt-Studio</AssemblyName>
     <Product>Watt-Studio</Product>
     <Title>Watt-Studio</Title>
     <Description>Wattage Analysis &amp; Trainer Testing Studio</Description>
   </PropertyGroup>
-  <ItemGroup><Resource Include="Brand.png" /></ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Brand.png" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Headless" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
     <PackageReference Include="Garmin.FIT.Sdk" Version="21.214.0" />
   </ItemGroup>
 </Project>

@@ -1,5 +1,5 @@
 using System.Net.Http;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 
 namespace WattStudio;
 
@@ -12,17 +12,15 @@ sealed class TileCache(HttpClient http, string directory)
         new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_097_152 },
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Watt-Studio", "OSM"));
     readonly SemaphoreSlim limit = new(2);
-    static BitmapSource Decode(byte[] bytes)
+    static Bitmap Decode(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes);
-        var image = new PngBitmapDecoder(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
-        image.Freeze();
-        return image;
+        return new Bitmap(stream);
     }
-    public async Task<BitmapSource?> Get(Tile tile, CancellationToken token)
+    public async Task<Bitmap?> Get(Tile tile, CancellationToken token)
     {
         await limit.WaitAsync(token).ConfigureAwait(false);
-        BitmapSource? old = null;
+        Bitmap? old = null;
         try
         {
             string path = Path.Combine(directory, $"{tile.Z}-{tile.X}-{tile.Y}.png");
@@ -42,6 +40,7 @@ sealed class TileCache(HttpClient http, string directory)
             if (!response.IsSuccessStatusCode) return old;
             var bytes = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
             var result = Decode(bytes);
+            old?.Dispose();
             var cache = response.Headers.CacheControl;
             if (cache?.NoStore != true && cache?.NoCache != true)
             {
@@ -73,7 +72,7 @@ sealed partial class TrackView
     Point mid;
     bool showMap;
     CancellationTokenSource? requests;
-    readonly Dictionary<Tile, BitmapSource?> tiles = [];
+    readonly Dictionary<Tile, Bitmap?> tiles = [];
     readonly HashSet<Tile> fetching = [];
     string tileStatus = "";
     public bool ShowMap
@@ -97,7 +96,12 @@ sealed partial class TrackView
     void ResetTiles()
     {
         requests?.Cancel(); requests?.Dispose(); requests = null;
-        fetching.Clear(); tiles.Clear(); tileStatus = "";
+        fetching.Clear(); ClearTiles(); tileStatus = "";
+    }
+    void ClearTiles()
+    {
+        foreach (var image in tiles.Values) image?.Dispose();
+        tiles.Clear();
     }
     async Task RequestTile(Tile tile, CancellationToken token)
     {
@@ -106,7 +110,7 @@ sealed partial class TrackView
             await Task.Delay(240, token);
             if (!showMap) return;
             var image = await Task.Run(() => Provider.Get(tile, token), token);
-            token.ThrowIfCancellationRequested();
+            if (token.IsCancellationRequested) { image?.Dispose(); return; }
             tiles[tile] = image;
             InvalidateVisual();
         }
@@ -122,9 +126,9 @@ sealed partial class TrackView
         double left = Center.X + pan.X - mid.X * width, top = Center.Y + pan.Y - mid.Y * width;
         bool failed = false;
         requests ??= new();
-        for (int y = Math.Max(0, (int)Math.Floor(-top / size)); y < n && top + y * size < ActualHeight; y++)
+        for (int y = Math.Max(0, (int)Math.Floor(-top / size)); y < n && top + y * size < Bounds.Height; y++)
         {
-            for (int x = (int)Math.Floor(-left / size); left + x * size < ActualWidth; x++)
+            for (int x = (int)Math.Floor(-left / size); left + x * size < Bounds.Width; x++)
             {
                 var tile = new Tile(z, (x % n + n) % n, y);
                 if (tiles.TryGetValue(tile, out var bitmap))
@@ -137,16 +141,16 @@ sealed partial class TrackView
         }
         tileStatus = failed ? "Map unavailable in places · tracks remain visible" : fetching.Count > 0 ? "Loading map…" : "";
     }
-    Rect Credit => new(Math.Max(0, ActualWidth - 205), Math.Max(0, ActualHeight - 24), 205, 24);
+    Rect Credit => new(Math.Max(0, Bounds.Width - 205), Math.Max(0, Bounds.Height - 24), 205, 24);
     void Attribution(DrawingContext dc)
     {
         if (!ShowMap) return;
-        dc.DrawRectangle(Theme.Panel, null, Credit);
-        Text(dc, "© OpenStreetMap contributors", Credit.X + 9, Credit.Y + 4, Theme.Colors[1]);
+        dc.DrawRectangle(WattStudio.Theme.Panel, null, Credit);
+        Text(dc, "© OpenStreetMap contributors", Credit.X + 9, Credit.Y + 4, WattStudio.Theme.Colors[1]);
         if (tileStatus != "")
         {
-            dc.DrawRectangle(Theme.Panel, null, new Rect(5, 5, 286, 24));
-            Text(dc, tileStatus, 12, 9, Theme.Sub, 279);
+            dc.DrawRectangle(WattStudio.Theme.Panel, null, new Rect(5, 5, 286, 24));
+            Text(dc, tileStatus, 12, 9, WattStudio.Theme.Sub, 279);
         }
     }
 }

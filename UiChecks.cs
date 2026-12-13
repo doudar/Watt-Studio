@@ -34,7 +34,7 @@ partial class MainWindow
         foreach (var m in fields) visibility.SetGlobal(m, false);
         Rebuild();
         Verify(fields.Length == 0 && Graph.VisibleSeries!.All(v => !v) && extraPlots.Count == 0
-            && cards.All(c => c.readings.Count == 0) && Waiting.Visibility == Visibility.Visible, "hide all fields");
+            && cards.All(c => c.readings.Count == 0) && Waiting.IsVisible, "hide all fields");
         foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
         customized = false;
         Rebuild();

@@ -4,9 +4,11 @@ using System.Buffers.Binary;
 
 namespace WattStudio;
 
-// libusb-win32 ships with the Garmin/Dynastream Windows ANT USB driver.
-sealed class AntUsb : IDisposable
+sealed partial class AntUsb : IDisposable
 {
+#if WINDOWS
+    // libusb-win32 ships with the Garmin/Dynastream Windows ANT USB driver.
+    public const string MissingDriver = "Garmin ANT+ driver missing. Install its x64 libusb0 driver.";
     const string Lib = "libusb0.dll";
     [DllImport(Lib)] static extern void usb_init();
     [DllImport(Lib)] static extern int usb_find_busses();
@@ -20,12 +22,14 @@ sealed class AntUsb : IDisposable
     [DllImport(Lib)] static extern int usb_bulk_read(nint handle, int endpoint, [Out] byte[] data, int size, int timeout);
     [DllImport(Lib)] static extern nint usb_strerror();
     static string Error => Marshal.PtrToStringAnsi(usb_strerror()) ?? "USB error";
+#endif
     nint handle;
     bool claimed;
     readonly byte[] buffer = new byte[512];
     readonly AntFrames incoming = new();
     readonly Queue<(byte id, byte[] data)> frames = new();
     public string Model { get; private set; } = "";
+#if WINDOWS
     public void Open()
     {
         usb_init();
@@ -50,17 +54,28 @@ sealed class AntUsb : IDisposable
             }
         throw new IOException("Plug in an ANT USB Stick 2 or USB-m with the Garmin driver.");
     }
-    void Write(byte id, params byte[] data)
+    void Send(byte[] p, byte id)
     {
-        var p = AntFrames.Packet(id, data);
         if (usb_bulk_write(handle, 0x01, p, p.Length, 600) != p.Length) throw new IOException($"ANT+ USB write failed ({id:X2}). " + Error);
     }
+    int Receive()
+    {
+        int n = usb_bulk_read(handle, 0x81, buffer, buffer.Length, 250);
+        if (n < 0 && n != -116 && n != -110) throw new IOException($"ANT+ read failed ({n}). " + Error);
+        return n;
+    }
+    void Release()
+    {
+        if (claimed) usb_release_interface(handle, 0);
+        if (handle != 0) usb_close(handle);
+    }
+#endif
+    void Write(byte id, params byte[] data) => Send(AntFrames.Packet(id, data), id);
     public (byte id, byte[] data)? Read()
     {
         if (frames.Count == 0)
         {
-            int n = usb_bulk_read(handle, 0x81, buffer, buffer.Length, 250);
-            if (n < 0 && n != -116 && n != -110) throw new IOException($"ANT+ read failed ({n}). " + Error);
+            int n = Receive();
             if (n > 0) incoming.Feed(buffer.AsSpan(0, n), (id, data) => frames.Enqueue((id, data)));
         }
         return frames.TryDequeue(out var f) ? f : null;
@@ -90,13 +105,12 @@ sealed class AntUsb : IDisposable
     }
     public void Dispose()
     {
-        if (handle == 0) return;
         if (claimed)
         {
             try { Write(0x4c, 0); } catch (IOException) { }
-            usb_release_interface(handle, 0);
         }
-        usb_close(handle);
+        Release();
+        claimed = false;
         handle = 0;
     }
 }

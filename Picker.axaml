@@ -1,0 +1,55 @@
+<Window x:Class="WattStudio.Picker" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Add sensors" Width="690" Height="650" MinWidth="575" MinHeight="500" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Border Background="{StaticResource Workspace}" Padding="22,19">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Add sensors" FontWeight="SemiBold" FontSize="22"/>
+            <TextBlock Text="Wake your sensors, then check each one you want to connect." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,16"/>
+            <DockPanel Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Nearby sensors" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <Button x:Name="ScanAnt" Click="AntClick" Content="Scan ANT+" Margin="15,0,0,0" Padding="12,5"/>
+                </StackPanel>
+                <CheckBox VerticalAlignment="Center" x:Name="Other" FontSize="13" Content="Show other BLE devices" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" Click="OtherClick"/>
+            </DockPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="AntStatus" FontSize="12" Foreground="{StaticResource Rust}" Margin="0,6,0,0" TextWrapping="Wrap" IsVisible="False"/>
+            <TextBlock x:Name="Status" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,6,0,12" TextWrapping="Wrap" Text="Scanning Bluetooth and the local network…"/>
+            <Expander x:Name="Manual" Header="Manual DirCon connection" FontWeight="SemiBold"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <DockPanel Margin="0,7,0,0">
+                    <Button DockPanel.Dock="Right" Click="AddManual" Content="Add to list" Margin="12,0,0,0" VerticalAlignment="Bottom"/>
+                    <StackPanel DockPanel.Dock="Right" Width="88" Margin="12,0,0,0">
+                        <TextBlock Text="Port" Classes="Help" Margin="0,0,0,4"/>
+                        <TextBox x:Name="Port" Text="8081" MaxLength="5"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="IP address or hostname" Classes="Help" Margin="0,0,0,4"/>
+                        <TextBox x:Name="Host" MaxLength="255" TextChanged="HostChanged"/>
+                    </StackPanel>
+                </DockPanel>
+            </Expander>
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource Rust}" TextWrapping="Wrap" IsVisible="False" Margin="0,9,0,0"/>
+            <DockPanel Margin="0,17,0,0">
+                <Button DockPanel.Dock="Right" x:Name="ConnectButton" IsDefault="True" Content="Connect" MinWidth="115" Classes="Primary" Click="Connect"/>
+                <Button DockPanel.Dock="Right" IsCancel="True" Click="Cancel" Content="Cancel" Classes="Ghost" Margin="0,0,12,0"/>
+                <TextBlock x:Name="CountLabel" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button x:Name="ClearButton" Click="Clear" Content="Clear" HorizontalAlignment="Left" Classes="Ghost" Margin="8,0,0,0" Foreground="{StaticResource Rust}"/>
+            </DockPanel>
+        </StackPanel>
+        <Border BorderThickness="1" BorderBrush="{StaticResource Line}" Background="White" CornerRadius="5">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Background="{StaticResource Aluminium}">
+                    <TextBlock Text="Wheel (mm)" Width="94" DockPanel.Dock="Right" Margin="0,7,10,7" Classes="Help" ToolTip.Tip="Wheel circumference for speed and distance estimates"/>
+                    <TextBlock Text="Display name (optional)" Width="172" DockPanel.Dock="Right" Classes="Help"/>
+                    <TextBlock Text="Sensor" Margin="37,0,0,0" Classes="Help"/>
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="Nearby" AutomationProperties.Name="Nearby sensors"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+    </Border>
+</Window>

@@ -1,5 +1,3 @@
-using Microsoft.Win32;
-
 namespace WattStudio;
 
 // Live recordings and file comparisons use the same controls. A per-source
@@ -11,14 +9,14 @@ sealed class FieldPicker : Window
     Metric[] fields = [];
     readonly IEnumerable<Metric> available;
     readonly StackPanel rows = new();
-    readonly TextBlock count = new() { Foreground = Theme.Sub, FontSize = 12 };
+    readonly TextBlock count = new() { Foreground = WattStudio.Theme.Sub, FontSize = 12 };
     readonly TextBox search = new() { Margin = new Thickness(0, 4, 0, 8), MaxLength = 160 };
     readonly bool live;
     internal int FieldCount => fields.Length;
     internal event Action? Edited;
 
-    public static void Show(Window owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor = null)
-        => new FieldPicker(owner, settings, fields, sensor).ShowDialog();
+    public static Task EditAsync(Window owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor = null)
+        => new FieldPicker(owner, settings, fields, sensor).ShowDialog(owner);
 
     internal FieldPicker(Window owner, FieldVisibility settings, IEnumerable<Metric> fields, string? sensor)
     {
@@ -26,28 +24,26 @@ sealed class FieldPicker : Window
         this.sensor = sensor;
         available = fields;
         live = owner is MainWindow;
-        if (owner.IsVisible) Owner = owner;
         Title = "Watt-Studio   /   Display fields";
-        Style = (Style)FindResource(typeof(Window));
-        Width = 610; Height = Math.Min(662, SystemParameters.WorkArea.Height); MinWidth = 520; MinHeight = 445;
+        Width = 610; Height = Math.Min(662, owner.Screens.ScreenFromWindow(owner) is { } screen ? screen.WorkingArea.Height / screen.Scaling - 40 : 662); MinWidth = 520; MinHeight = 445;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        var layout = new DockPanel { Margin = new Thickness(20) };
-        Content = layout;
+        var layout = new DockPanel();
+        Content = new Border { Background = (Brush)this.FindResource("Workspace")!, Padding = new Thickness(20), Child = layout };
         var top = new StackPanel();
         DockPanel.SetDock(top, Dock.Top); layout.Children.Add(top);
-        top.Children.Add(new TextBlock { Text = sensor ?? (live ? "All sensors" : "All activities"), FontSize = 21, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = sensor });
+        top.Children.Add(new TextBlock { Text = sensor ?? (live ? "All sensors" : "All activities"), FontSize = 21, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         top.Children.Add(new TextBlock
         {
             Text = sensor == null
             ? "Set the default display for each field. Individual choices take precedence."
             : "Use Auto to follow the global setting. Show and Hide apply only to this source.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Theme.Sub,
+            Foreground = WattStudio.Theme.Sub,
             Margin = new Thickness(0, 4, 0, 10)
         });
         top.Children.Add(new Label { Content = "_Search by field or unit", Target = search, FontSize = 12, Padding = new Thickness(0) });
-        search.TextChanged += (_, _) => Render();
+        search.TextChanged += (_, _) => RenderFields();
         Loaded += (_, _) => search.Focus();
         top.Children.Add(search);
         var controls = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -57,9 +53,9 @@ sealed class FieldPicker : Window
             var button = MakeButton(caption, "Compact", () =>
             {
                 foreach (var m in Matches()) Set(m, value, false);
-                Render();
+                RenderFields();
             });
-            button.ToolTip = "Apply to all search results";
+            ToolTip.SetTip(button, "Apply to all search results");
             bulk.Children.Add(button);
         }
         Bulk("Show all", true); Bulk("Hide all", false);
@@ -74,20 +70,20 @@ sealed class FieldPicker : Window
             bottom.Children.Add(MakeButton("Load preset…", "Compact", () => Preset(false)));
             bottom.Children.Add(MakeButton("Save preset…", "Compact", () => Preset(true)));
         }
-        bottom.Children.Add(new TextBlock { Text = live ? "Hidden fields still record." : "Source files stay unchanged.", Style = (Style)FindResource("Help"), HorizontalAlignment = HorizontalAlignment.Right });
+        bottom.Children.Add(new TextBlock { Text = live ? "Hidden fields still record." : "Source files stay unchanged.", Classes = { "Help" }, HorizontalAlignment = HorizontalAlignment.Right });
         DockPanel.SetDock(bottom, Dock.Bottom); layout.Children.Add(bottom);
         layout.Children.Add(new Border
         {
-            Style = (Style)FindResource("Panel"),
+            Classes = { "Panel" },
             Padding = new Thickness(10, 2, 6, 2),
             Child = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
         });
         RefreshFields();
-        if (live)
+        if (live && !App.IsTesting)
         {
             // Modal windows still pump the recorder dispatcher. A newly
             // discovered channel must be selectable without closing the list.
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) => RefreshFields();
             Loaded += (_, _) => timer.Start();
             Closed += (_, _) => timer.Stop();
@@ -98,15 +94,15 @@ sealed class FieldPicker : Window
         var latest = available.Distinct().OrderBy(m => m.Developer).ThenBy(m => m.Name).ThenBy(m => m.Unit).ToArray();
         if (rows.Children.Count > 0 && fields.SequenceEqual(latest)) return;
         fields = latest;
-        Render();
+        RenderFields();
     }
     Button MakeButton(string caption, string style, Action click)
     {
-        var button = new Button { Content = caption, Style = (Style)FindResource(style), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = caption, Classes = { style }, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
         button.Click += (_, _) => click();
         return button;
     }
-    IEnumerable<Metric> Matches() => fields.Where(m => m.ToString().Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+    IEnumerable<Metric> Matches() => fields.Where(m => m.ToString().Contains(search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase));
     void Set(Metric metric, bool? show, bool recount = true)
     {
         if (sensor == null) settings.SetGlobal(metric, show == true);
@@ -120,7 +116,7 @@ sealed class FieldPicker : Window
         int shown = matches.Count(m => sensor == null ? settings.Global(m) : settings.Visible(sensor, m));
         count.Text = $"{shown} of {matches.Length} shown";
     }
-    void Render()
+    void RenderFields()
     {
         rows.Children.Clear(); UpdateCount();
         foreach (var metric in Matches())
@@ -145,29 +141,29 @@ sealed class FieldPicker : Window
                         FontSize = 13,
                         Margin = new Thickness(12, 0, 0, 0)
                     };
-                    button.Checked += (_, _) => Set(metric, value);
+                    button.IsCheckedChanged += (_, _) => { if (button.IsChecked == true) Set(metric, value); };
                     controls.Children.Add(button);
                 }
                 Choice(settings.Global(metric) ? "Auto · on" : "Auto · off", null); Choice("Show", true); Choice("Hide", false);
                 DockPanel.SetDock(controls, Dock.Right); row.Children.Add(controls); row.Children.Add(label);
             }
-            rows.Children.Add(new Border { Child = row, BorderBrush = Theme.Stripe, BorderThickness = new Thickness(0, 0, 0, 1) });
+            rows.Children.Add(new Border { Child = row, BorderBrush = WattStudio.Theme.Stripe, BorderThickness = new Thickness(0, 0, 0, 1) });
         }
         if (rows.Children.Count == 0)
-            rows.Children.Add(new TextBlock { Text = fields.Length == 0 ? "No fields reported yet. Check the sensor connection." : "No matching fields.", Foreground = Theme.Sub, Margin = new Thickness(10) });
+            rows.Children.Add(new TextBlock { Text = fields.Length == 0 ? "No fields reported yet. Check the sensor connection." : "No matching fields.", Foreground = WattStudio.Theme.Sub, Margin = new Thickness(10) });
     }
-    void Preset(bool save)
+    async void Preset(bool save)
     {
         var ext = live ? ".livefields" : ".activityfields";
-        FileDialog dialog = save ? new SaveFileDialog() : new OpenFileDialog();
-        dialog.Filter = $"Watt-Studio {(live ? "sensor" : "activity")} fields (*{ext})|*{ext}";
-        dialog.DefaultExt = ext; dialog.AddExtension = true;
-        if (dialog.ShowDialog(this) != true) return;
+        var title = "Watt-Studio " + (live ? "sensor" : "activity") + " fields";
         try
         {
-            if (save) settings.Save(dialog.FileName);
-            else { settings.Load(dialog.FileName); Edited?.Invoke(); search.Clear(); Render(); }
+            string? path = save ? await Dialogs.Save(this, title, "Fields" + ext, "*" + ext)
+                : (await Dialogs.Open(this, title, ["*" + ext])).FirstOrDefault();
+            if (path == null) return;
+            if (save) settings.Save(path);
+            else { settings.Load(path); Edited?.Invoke(); search.Clear(); RenderFields(); }
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Field preset", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { await Dialogs.Alert(this, "Field preset", ex.Message); }
     }
 }

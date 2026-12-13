@@ -1,6 +1,8 @@
+using Palette = WattStudio.Theme;
+
 namespace WattStudio;
 
-sealed class PairPlot : FrameworkElement
+sealed class PairPlot : Control
 {
     readonly List<Point> dots = [];
     bool agreement;
@@ -43,21 +45,21 @@ sealed class PairPlot : FrameworkElement
         Pad(ref yMin, ref yMax);
         InvalidateVisual();
     }
-    protected override void OnRender(DrawingContext dc)
+    public override void Render(DrawingContext dc)
     {
         const int left = 84, top = 16;
-        double w = ActualWidth - left - 44, h = ActualHeight - top - 32;
+        double w = Bounds.Width - left - 44, h = Bounds.Height - top - 32;
         if (analysis == null || h < 40 || w < 80 || dots.Count == 0) return;
         double X(double value) => left + (value - xMin) * w / (xMax - xMin);
         double Y(double value) => top + (yMax - value) * h / (yMax - yMin);
-        var typeface = new Typeface(Theme.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface(Palette.Mono);
         void Label(double v, double x, double y, double align)
         {
             var text = new FormattedText(v.ToString("G5"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                typeface, 12, Theme.Sub, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                typeface, 12, Palette.Sub);
             dc.DrawText(text, new Point(x - text.Width * align, y - text.Height / 2));
         }
-        var grid = new Pen(Theme.Stripe, 1);
+        var grid = new Pen(Palette.Stripe, 1);
         for (int i = 0; i <= 5; i++)
         {
             double x = left + w * i / 5, y = top + h * i / 5;
@@ -66,8 +68,8 @@ sealed class PairPlot : FrameworkElement
             Label(xMin + (xMax - xMin) * i / 5, x, top + h + 16, .5);
             Label(yMax - (yMax - yMin) * i / 5, left - 10, y, 1);
         }
-        var line = new Pen(Theme.Text, 1.4);
-        var dash = new Pen(Theme.Text, 1) { DashStyle = DashStyles.Dash };
+        var line = new Pen(Palette.Text, 1.4);
+        var dash = new Pen(Palette.Text, 1) { DashStyle = DashStyle.Dash };
         if (agreement)
         {
             void Horizontal(double v, Pen pen)
@@ -82,12 +84,11 @@ sealed class PairPlot : FrameworkElement
         // Collapse coincident display pixels only. Axis bounds and summary
         // statistics include every pair, even on multi-day recordings.
         var pixels = new HashSet<(int, int)>();
-        dc.PushOpacity(.65);
+        using var opacity = dc.PushOpacity(.65);
         foreach (var dot in dots)
         {
             var p = new Point(X(dot.X), Y(dot.Y));
-            if (pixels.Add(((int)p.X, (int)p.Y))) dc.DrawEllipse(Theme.Colors[analysis.Source], null, p, 2.5, 2.5);
+            if (pixels.Add(((int)p.X, (int)p.Y))) dc.DrawEllipse(Palette.Colors[analysis.Source], null, p, 2.5, 2.5);
         }
-        dc.Pop();
     }
 }

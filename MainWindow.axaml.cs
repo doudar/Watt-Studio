@@ -1,9 +1,5 @@
-using Microsoft.Win32;
-using System.Diagnostics;
-using System.Windows.Threading;
-using System.Windows.Input;
 using static WattStudio.Theme;
-using GridBox = System.Windows.Controls.Grid;
+using GridBox = Avalonia.Controls.Grid;
 
 namespace WattStudio;
 
@@ -14,10 +10,18 @@ partial class MainWindow : Window
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly List<(Dictionary<Metric, TextBlock> readings, TextBlock state)> cards = [];
     readonly List<TextBlock[]> cells = [];
-    string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Watt-Studio", "Recordings");
+    static string Documents
+    {
+        get
+        {
+            string path = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
+            return string.IsNullOrWhiteSpace(path) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents") : path;
+        }
+    }
+    string folder = Path.Combine(Documents, "Watt-Studio", "Recordings");
     // Keep earlier rides in place, including their matching raw logs.
     readonly string[] earlier = new[] { "CrankDelta", "MeterScope" }
-        .Select(app => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), app, "Recordings"))
+        .Select(app => Path.Combine(Documents, app, "Recordings"))
         .Where(Directory.Exists).ToArray();
     int simulated;
     bool demo, review, opened;
@@ -25,14 +29,23 @@ partial class MainWindow : Window
     string? file;
     Ride session = new([], DateTimeOffset.Now);
     int n => session.Names.Length;
-    static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"Watt-Studio {typeof(App).Assembly.GetName().Version!.ToString(3)}  ·  {Expansion.Text} (WATTS)";
+        AddHandler(KeyDownEvent, HotKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => { if (e.Key == Key.R) recordingKeyHeld = false; }, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => recordingKeyHeld = false;
+        DragDrop.AddDropHandler(this, FilesDropped);
+        DragDrop.AddDragOverHandler(this, (_, e) =>
+        {
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        });
         foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
         foreach (string path in earlier)
         {
-            var link = new Button { Content = "Open " + Directory.GetParent(path)!.Name + " ride", Style = (Style)FindResource("Ghost") };
+            var link = new Button { Content = "Open " + Directory.GetParent(path)!.Name + " ride", Classes = { "Ghost" } };
             link.Click += (_, _) => BrowseRides(path);
             EarlierButtons.Children.Add(link);
         }
@@ -45,7 +58,7 @@ partial class MainWindow : Window
             foreach (var m in meters) m.Dispose();
             AntHub.Shutdown();
         };
-        SizeChanged += (_, _) => StatsScroll.MaxHeight = Math.Clamp(ActualHeight - 530, 117, 268);
+        SizeChanged += (_, _) => StatsScroll.MaxHeight = Math.Clamp(Bounds.Height - 530, 127, 268);
         ResetLive();
         timer.Start();
     }
@@ -65,12 +78,12 @@ partial class MainWindow : Window
         Rebuild();
     }
     CompareWindow? compare;
-    void CompareClick(object sender, RoutedEventArgs e)
+    async void CompareClick(object? sender, RoutedEventArgs e)
     {
         if (compare != null) { compare.Activate(); return; }
-        OpenComparison(CompareWindow.Pick(this));
+        OpenComparison(await CompareWindow.Pick(this));
     }
-    void AnalyzeClick(object sender, RoutedEventArgs e)
+    void AnalyzeClick(object? sender, RoutedEventArgs e)
     {
         if (review && file != null) OpenComparison([file]);
     }
@@ -78,20 +91,20 @@ partial class MainWindow : Window
     {
         if (paths.Length == 0) return;
         if (compare != null) { compare.Activate(); _ = compare.Import(paths); return; }
-        compare = new CompareWindow { Owner = this };
+        compare = new CompareWindow();
         compare.Closed += (_, _) => compare = null;
-        compare.Show();
+        compare.Show(this);
         _ = compare.Import(paths);
     }
-    void ReceiverClick(object sender, RoutedEventArgs e)
+    async void ReceiverClick(object? sender, RoutedEventArgs e)
     {
-        if (!Recording) new Receivers(meters.Any(m => m.Source.Address != 0)) { Owner = this }.ShowDialog();
+        if (!Recording) await new Receivers(meters.Any(m => m.Source.Address != 0)).ShowDialog(this);
     }
-    void AddClick(object sender, RoutedEventArgs e)
+    async void AddClick(object? sender, RoutedEventArgs e)
     {
         if (Recording || review || demo || meters.Count >= Picker.MaxSensors) return;
-        var picker = new Picker(meters) { Owner = this };
-        if (picker.ShowDialog() == true)
+        var picker = new Picker(meters);
+        if (await picker.ShowDialog<bool>(this))
             AddSensors(picker.Results, meter => meter.Start(recorder.Receive));
     }
     void AddSensors(IReadOnlyList<Source> sources, Action<Meter> start)
@@ -111,14 +124,14 @@ partial class MainWindow : Window
         ResetLive();
         for (int i = first; i < meters.Count; ++i) start(meters[i]);
     }
-    void DemoClick(object sender, RoutedEventArgs e)
+    void DemoClick(object? sender, RoutedEventArgs e)
     {
         demo = true;
         foreach (string label in new[] { "Power pedals", "Smart trainer", "Crank meter" })
             meters.Add(new(new(label)));
         ResetLive(180);
     }
-    void LeaveClick(object sender, RoutedEventArgs e)
+    void LeaveClick(object? sender, RoutedEventArgs e)
     {
         if (Recording) return;
         if (demo && !opened)
@@ -130,7 +143,7 @@ partial class MainWindow : Window
         Graph.Difference = false;
         ResetLive();
     }
-    void RecordClick(object sender, RoutedEventArgs e)
+    void RecordClick(object? sender, RoutedEventArgs e)
     {
         if (Recording) { Stop(); return; }
         if (review) { ResetLive(); return; }
@@ -174,16 +187,14 @@ partial class MainWindow : Window
         if (Graph.Data.Rows.Count != before) Refresh();
         UpdateCards();
     }
-    void OpenClick(object sender, RoutedEventArgs e) => BrowseRides(Directory.Exists(folder) ? folder : earlier.FirstOrDefault() ?? folder);
+    void OpenClick(object? sender, RoutedEventArgs e) => BrowseRides(Directory.Exists(folder) ? folder : earlier.FirstOrDefault() ?? folder);
 
-    void BrowseRides(string initial)
+    async void BrowseRides(string initial)
     {
         if (Recording) return;
-        var dlg = new OpenFileDialog { Filter = "Watt-Studio recording (*.csv)|*.csv", Title = "Open a Watt-Studio recording", InitialDirectory = initial };
-        foreach (var path in earlier) dlg.CustomPlaces.Add(new FileDialogCustomPlace(path));
-        if (Directory.Exists(folder)) dlg.CustomPlaces.Add(new FileDialogCustomPlace(folder));
-        if (dlg.ShowDialog(this) != true) return;
-        try { LoadRide(dlg.FileName); } catch (Exception ex) { Error("Could not open this recording", ex); }
+        var paths = await Dialogs.Open(this, "Open a Watt-Studio recording", ["*.csv"], false, initial);
+        if (paths.Length == 0 || Recording) return;
+        try { LoadRide(paths[0]); } catch (Exception ex) { Error("Could not open this recording", ex); }
     }
     void LoadRide(string path)
     {
@@ -195,36 +206,49 @@ partial class MainWindow : Window
         file = path;
         Rebuild();
     }
-    void ExportClick(object sender, RoutedEventArgs e)
+    void ExportClick(object? sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { Placement = PlacementMode.Bottom };
+        var all = new MenuItem { Header = "All fields" };
+        var power = new MenuItem { Header = "Power only", IsEnabled = session.Metrics.Contains(Metric.Power) };
+        all.Click += async (_, _) => await ExportRange(true);
+        power.Click += async (_, _) => await ExportRange(false);
+        menu.Items.Add(all);
+        menu.Items.Add(power);
+        menu.Open(ExportButton);
+    }
+    async Task ExportRange(bool all)
     {
         var (first, end) = Graph.Bounds;
         if (end <= first) return;
-        var dlg = new SaveFileDialog { Filter = "All fields (*.csv)|*.csv|Power only (*.csv)|*.csv", FileName = "Watt-Studio " + Graph.Data.Start.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss") + ".csv" };
-        if (dlg.ShowDialog(this) != true) return;
+        var data = session;
+        string filename = "Watt-Studio " + data.Start.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss") + ".csv";
+        string? path = await Dialogs.Save(this, "Export visible interval", filename, "*.csv");
+        if (path == null) return;
         try
         {
-            if (dlg.FilterIndex == 1) session.ExportAll(dlg.FileName, first, end);
-            else session.Export(dlg.FileName, first, end);
+            if (all) data.ExportAll(path, first, end);
+            else data.Export(path, first, end);
         }
         catch (Exception ex) { Error("Could not export CSV", ex); }
     }
-    void FolderClick(object sender, RoutedEventArgs e)
+    void FolderClick(object? sender, RoutedEventArgs e)
     {
         try
         {
             Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+            Dialogs.OpenPath(folder);
         }
         catch (Exception ex) { Error("Could not open recordings", ex); }
     }
-    void Error(string title, Exception ex) => MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    void Error(string title, Exception ex) => _ = Dialogs.Alert(this, title, ex.Message);
 
     static TextBlock Label(string text, double size, Brush color, FontWeight? weight = null) => new()
     {
         Text = text,
         FontSize = size,
         Foreground = color,
-        FontWeight = weight ?? FontWeights.Normal,
+        FontWeight = weight ?? FontWeight.Normal,
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis
     };
@@ -238,18 +262,18 @@ partial class MainWindow : Window
     {
         var box = new StackPanel();
         var line = new DockPanel();
-        var dot = Label("●", 14, Theme.Colors[i]);
+        var dot = Label("●", 14, WattStudio.Theme.Colors[i]);
         dot.Margin = new Thickness(0, 0, 9, 0);
         line.Children.Add(dot);
         var remove = new Button
         {
             Content = "×",
             FontSize = 18,
-            Style = (Style)FindResource("Ghost"),
+            Classes = { "Ghost" },
             Padding = new Thickness(6, 0, 6, 1),
-            ToolTip = "Disconnect sensor",
-            Visibility = Visible(!demo && !review && !Recording)
+            IsVisible = !demo && !review && !Recording
         };
+        ToolTip.SetTip(remove, "Disconnect sensor");
         remove.Click += (_, _) =>
         {
             meters[i].Dispose(); meters.RemoveAt(i);
@@ -258,12 +282,12 @@ partial class MainWindow : Window
             ResetLive();
         };
         DockPanel.SetDock(remove, Dock.Right); line.Children.Add(remove);
-        var name = Label(Short(Graph.Data.Names[i]), 15, Text, FontWeights.SemiBold);
-        name.ToolTip = Graph.Data.Names[i];
+        var name = Label(Short(Graph.Data.Names[i]), 15, Text, FontWeight.SemiBold);
+        ToolTip.SetTip(name, Graph.Data.Names[i]);
         line.Children.Add(name);
         box.Children.Add(line);
         AddReadings(box, i);
-        Cards.Children.Add(new Border { Style = (Style)FindResource("Panel"), Padding = new Thickness(12, 8, 10, 8), Child = box, Margin = new Thickness(0, 0, 0, 10) });
+        Cards.Children.Add(new Border { Classes = { "Panel" }, Padding = new Thickness(12, 8, 10, 8), Child = box, Margin = new Thickness(0, 0, 0, 10) });
     }
     void MakeTableRow(int i)
     {
@@ -271,21 +295,21 @@ partial class MainWindow : Window
         var unit = selected.Unit == "W" ? " W" : "";
         string[] cols = ["Reference", "Avg" + unit, "Peak" + unit, "Δ" + unit, "Δ %", "MAE" + unit, "Paired"];
         string[] tips = ["Select a sensor as the reference", "Mean of available one-second values", "Highest one-second mean", "Mean reading minus the reference, paired seconds only", "Difference divided by the paired reference average", "Mean absolute error", "Time with data from both sensors"];
-        var row = new GridBox { Height = header ? 26 : 33, Visibility = Visible(header || Shown(i, selected)) };
+        var row = new GridBox { Height = header ? 26 : 33, IsVisible = header || Shown(i, selected) };
         TextBlock[] items = new TextBlock[cols.Length];
         for (int c = 0; c < cols.Length; c++)
         {
             row.ColumnDefinitions.Add(new() { Width = new GridLength(c == 0 ? 2.55 : c == 6 ? 1.14 : 1, GridUnitType.Star) });
-            var t = items[c] = Label(header ? cols[c] : "", header ? 12 : 14, header ? Sub : Text, FontWeights.SemiBold);
+            var t = items[c] = Label(header ? cols[c] : "", header ? 12 : 14, header ? Sub : Text, FontWeight.SemiBold);
             if (!header && c > 0) t.FontFamily = Mono;
             t.TextAlignment = c == 0 ? TextAlignment.Left : TextAlignment.Right;
-            t.ToolTip = tips[c];
-            FrameworkElement element = t;
+            ToolTip.SetTip(t, tips[c]);
+            Control element = t;
             if (!header && c == 0)
             {
                 t.Text = Graph.Data.Names.Count(x => Short(x) == Short(Graph.Data.Names[i])) > 1 ? Graph.Data.Names[i] : Short(Graph.Data.Names[i]);
-                t.Foreground = Theme.SeriesText[i];
-                t.ToolTip = Graph.Data.Names[i];
+                t.Foreground = WattStudio.Theme.SeriesText[i];
+                ToolTip.SetTip(t, Graph.Data.Names[i]);
                 var radio = new RadioButton
                 {
                     GroupName = "ReferenceMeter",
@@ -293,38 +317,38 @@ partial class MainWindow : Window
                     Content = t,
                     VerticalAlignment = VerticalAlignment.Center,
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    Cursor = Cursors.Hand,
-                    ToolTip = "Use as reference"
+                    Cursor = new Cursor(StandardCursorType.Hand),
                 };
-                radio.Checked += (_, _) => { Graph.Reference = i; Refresh(); };
+                ToolTip.SetTip(radio, "Use as reference");
+                radio.IsCheckedChanged += (_, _) => { if (radio.IsChecked == true) { Graph.Reference = i; Refresh(); } };
                 element = radio;
             }
             GridBox.SetColumn(element, c);
             row.Children.Add(element);
         }
-        Table.Children.Add(new Border { BorderBrush = Theme.Grid, BorderThickness = new Thickness(0, header ? 0 : 1, 0, 0), Child = row });
+        Table.Children.Add(new Border { BorderBrush = WattStudio.Theme.Grid, BorderThickness = new Thickness(0, header ? 0 : 1, 0, 0), Child = row });
         if (!header) cells.Add(items);
     }
     void Rebuild()
     {
         ConfigureFields();
-        AnalyzeButton.Visibility = Visible(review && file != null);
-        Welcome.Visibility = Visible(n == 0);
-        Dashboard.Visibility = Visible(n > 0);
+        AnalyzeButton.IsVisible = review && file != null;
+        Welcome.IsVisible = n == 0;
+        Dashboard.IsVisible = n > 0;
         ReceiverButton.IsEnabled = OpenButton.IsEnabled = !Recording;
-        AddButton.Visibility = Visible(!demo && !review && !Recording && n < Picker.MaxSensors);
-        LeaveButton.Visibility = Visible(!Recording && demo && !opened);
+        AddButton.IsVisible = !demo && !review && !Recording && n < Picker.MaxSensors;
+        LeaveButton.IsVisible = !Recording && demo && !opened;
         LeaveButton.Content = "Exit demo";
         Mode.Text = Recording ? (demo ? "DEMO REC" : "REC") : review ? "REVIEW" : demo ? "DEMO" : n == 0 ? "READY" : "LIVE";
         if (review && Graph.Data.Names.Any(x => x.EndsWith(" [Demo]"))) Mode.Text = "DEMO REVIEW";
-        Mode.Foreground = Recording ? Theme.Colors[4] : demo && !opened ? Theme.Colors[1] : Sub;
+        Mode.Foreground = Recording ? WattStudio.Theme.Colors[4] : demo && !opened ? WattStudio.Theme.Colors[1] : Sub;
         RecordButton.Content = Recording ? "■   Stop & save" : review ? (opened ? (meters.Count == 0 ? "Close ride" : "Back to live") : "New ride") : "●   Record";
-        RecordButton.Background = Recording ? Theme.Colors[4] : Accent;
+        RecordButton.Background = Recording ? WattStudio.Theme.Colors[4] : Accent;
         RecordButton.Foreground = Recording ? Field : Text;
-        RecordButton.BorderBrush = Recording ? Theme.Colors[4] : Accent;
+        RecordButton.BorderBrush = Recording ? WattStudio.Theme.Colors[4] : Accent;
         Notice.Text = review ? file != null ? (opened ? "Opened  " : "Saved  ") + Path.GetFileName(file) : "Use Export CSV to keep your data."
             : Recording ? "Saving to Recordings as you ride." : demo ? "Simulated data. Record starts a new demo from zero." : "Record starts all sensors together and saves automatically.";
-        Notice.ToolTip = file;
+        ToolTip.SetTip(Notice, file);
         Cards.Children.Clear(); Table.Children.Clear(); cells.Clear(); cards.Clear();
         MakeTableRow(-1);
         for (int i = 0; i < n; i++) { MakeCard(i); MakeTableRow(i); }
@@ -339,7 +363,7 @@ partial class MainWindow : Window
             for (int j = 0; j < labels.Length; j++)
             {
                 int index = j;
-                var b = new Button { Content = labels[j], Style = (Style)FindResource("Ghost"), Padding = new Thickness(9, 4, 9, 4) };
+                var b = new Button { Content = labels[j], Classes = { "Ghost" }, Padding = new Thickness(9, 4, 9, 4) };
                 b.Click += (_, _) => { change(index); Refresh(); };
                 panel.Children.Add(b);
             }
@@ -348,7 +372,7 @@ partial class MainWindow : Window
         {
             var b = (Button)panel.Children[i];
             b.Background = i == active ? panel == Ranges ? Stripe : Field : Brushes.Transparent;
-            b.BorderBrush = i == active ? Theme.Grid : Brushes.Transparent;
+            b.BorderBrush = i == active ? WattStudio.Theme.Grid : Brushes.Transparent;
             b.Foreground = i == active ? Text : Sub;
             b.IsEnabled = panel != Views || i == 0 || Graph.VisibleSeries!.Count(x => x) > 1;
         }
@@ -380,7 +404,7 @@ partial class MainWindow : Window
             row[5].Text = r ? "—" : Format(s.Mae);
             row[6].Text = Time(s.Matched);
         }
-        Waiting.Visibility = Visible(empty);
+        Waiting.IsVisible = empty;
         Waiting.Text = fields.Length == 0 && session.Metrics.Any() ? "All fields hidden. Choose Fields to show data." : Graph.Difference ? "Waiting for overlapping readings…" : review ? "No readings in this interval" : "Waiting for readings…";
         if (review) UpdateCards();
         UpdatePlots();

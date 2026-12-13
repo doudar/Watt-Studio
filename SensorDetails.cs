@@ -1,12 +1,12 @@
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using System.Text;
-using System.Windows.Input;
-using System.Windows.Threading;
 
 namespace WattStudio;
 
 partial class MainWindow
 {
-    void ShowDetails(int i) => Inspector(i).ShowDialog();
+    async void ShowDetails(int i) => await Inspector(i).ShowDialog(this);
     Window Inspector(int i)
     {
         var dialog = new Window
@@ -16,45 +16,43 @@ partial class MainWindow
             Height = 572,
             MinWidth = 480,
             MinHeight = 365,
-            Style = (Style)FindResource(typeof(Window)),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-        if (IsVisible) dialog.Owner = this;
-        var panel = new DockPanel { Margin = new Thickness(18) };
-        dialog.Content = panel;
+        var panel = new DockPanel();
+        dialog.Content = new Border { Background = (Brush)this.FindResource("Workspace")!, Padding = new Thickness(18), Child = panel };
         var top = new StackPanel();
-        top.Children.Add(Label(session.Names[i], 21, Theme.Text, FontWeights.SemiBold));
+        top.Children.Add(Label(session.Names[i], 21, WattStudio.Theme.Text, FontWeight.SemiBold));
         top.Children.Add(new TextBlock
         {
             Text = review ? "Recorded fields for the visible interval and session metadata." :
             "All reported fields. Rate and longest gap cover this connection. Select text to copy.",
-            Foreground = Theme.Sub,
+            Foreground = WattStudio.Theme.Sub,
             Margin = new Thickness(0, 5, 0, 12),
             TextWrapping = TextWrapping.Wrap
         });
         DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
         var actions = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var close = new Button { Content = "Done", IsCancel = true, Style = (Style)FindResource("Primary") };
+        var close = new Button { Content = "Done", IsCancel = true, Classes = { "Primary" } };
         close.Click += (_, _) => dialog.Close();
         DockPanel.SetDock(close, Dock.Right); actions.Children.Add(close);
-        var pause = new CheckBox { Content = "Pause updates", VerticalAlignment = VerticalAlignment.Center, Visibility = Visible(!review) };
+        var pause = new CheckBox { Content = "Pause updates", VerticalAlignment = VerticalAlignment.Center, IsVisible = !review };
         actions.Children.Add(pause);
         DockPanel.SetDock(actions, Dock.Bottom); panel.Children.Add(actions);
         var log = new TextBox
         {
             IsReadOnly = true,
             AcceptsReturn = true,
-            FontFamily = Theme.Mono,
+            FontFamily = WattStudio.Theme.Mono,
             FontSize = 14,
             VerticalContentAlignment = VerticalAlignment.Top,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             Padding = new Thickness(12)
         };
+        ScrollViewer.SetHorizontalScrollBarVisibility(log, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(log, ScrollBarVisibility.Auto);
         panel.Children.Add(log);
         void Update()
         {
-            if (pause.IsChecked == true || log.SelectionLength > 0) return;
+            if (pause.IsChecked == true || log.SelectionStart != log.SelectionEnd) return;
             var output = new StringBuilder();
             if (review)
             {
@@ -83,13 +81,13 @@ partial class MainWindow
             var details = review ? session.Info(i) : meters[i].Info;
             if (details.Count > 0) output.AppendLine();
             foreach (var (key, value) in details.OrderBy(x => x.Key)) output.AppendLine($"{key,-28}  {value}");
-            var offset = log.VerticalOffset;
-            var left = log.HorizontalOffset;
+            var scroller = log.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            var offset = scroller?.Offset;
             log.Text = output.ToString();
-            log.ScrollToVerticalOffset(offset); log.ScrollToHorizontalOffset(left);
+            if (scroller != null && offset.HasValue) scroller.Offset = offset.Value;
         }
         Update();
-        if (!review)
+        if (!review && !App.IsTesting)
         {
             var ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             ticker.Tick += (_, _) => Update();
@@ -99,24 +97,26 @@ partial class MainWindow
         return dialog;
     }
 
-    void FilesDropped(object sender, DragEventArgs e)
+    void FilesDropped(object? sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+        if (e.DataTransfer.TryGetFiles() is { } files)
         {
             e.Handled = true;
-            OpenComparison(paths);
+            OpenComparison(files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray());
         }
     }
-    void HotKey(object sender, KeyEventArgs e)
+    bool recordingKeyHeld;
+    void HotKey(object? sender, KeyEventArgs e)
     {
-        if (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (e.KeyModifiers != KeyModifiers.Control && !(OperatingSystem.IsMacOS() && e.KeyModifiers == KeyModifiers.Meta)) return;
         switch (e.Key)
         {
             case Key.N: AddClick(sender, e); break;
             case Key.I: CompareClick(sender, e); break;
             case Key.O when !Recording: OpenClick(sender, e); break;
             case Key.E when ExportButton.IsEnabled: ExportClick(sender, e); break;
-            case Key.R when !review && RecordButton.IsEnabled: RecordClick(sender, e); break;
+            case Key.R when !review && RecordButton.IsEnabled && !recordingKeyHeld:
+                recordingKeyHeld = true; RecordClick(sender, e); break;
             case Key.F when n > 0: FieldsClick(sender, e); break;
             default: return;
         }

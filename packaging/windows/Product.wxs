@@ -1,0 +1,40 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Keep this UpgradeCode stable. Each release replaces the current user's previous installation. -->
+  <Package Name="Watt-Studio" Manufacturer="Anthony Doud" Version="$(var.Version)"
+           UpgradeCode="B0C03FDF-B88F-4609-8167-1980AAD78E5E"
+           InstallerVersion="500" Scope="perUser" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Watt-Studio is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="WattStudio.ico" SourceFile="$(var.Root)\Watt-Studio.ico" />
+    <Property Id="ARPPRODUCTICON" Value="WattStudio.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/doudar/Watt-Studio" />
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="Watt-Studio">
+        <Component Id="Studio" Guid="7659AFDF-EA40-4099-85AB-C1C63A128026">
+          <RegistryValue Root="HKCU" Key="Software\Watt-Studio\Installer" Name="Version"
+                         Value="$(var.Version)" Type="string" KeyPath="yes" />
+          <File Id="WattStudioExe" Source="$(var.Executable)" />
+          <File Source="$(var.Root)\LICENSE" />
+          <Shortcut Id="LaunchStudio" Directory="ProgramMenuFolder" Name="Watt-Studio"
+                    Target="[#WattStudioExe]" WorkingDirectory="INSTALLFOLDER" Icon="WattStudio.ico" />
+          <RemoveFolder Id="RemoveStudio" On="uninstall" />
+        </Component>
+        <Directory Id="NOTICEFOLDER" Name="Notices">
+          <Component Id="Notices" Guid="6F795FF0-0300-40DE-9F4E-863B32FB5BCD">
+            <RegistryValue Root="HKCU" Key="Software\Watt-Studio\Installer" Name="Notices"
+                           Value="$(var.Version)" Type="string" KeyPath="yes" />
+            <?include $(var.NoticeFragment) ?>
+            <RemoveFolder Id="RemoveNotices" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="WattStudio" Title="Watt-Studio" Level="1">
+      <ComponentRef Id="Studio" />
+      <ComponentRef Id="Notices" />
+    </Feature>
+  </Package>
+</Wix>

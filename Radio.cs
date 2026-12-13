@@ -27,6 +27,7 @@ record Radio(string Id, string Name, int Problem, bool Started)
     }
     public static Radio[] List()
     {
+        if (!OperatingSystem.IsWindows()) return [];
         const string service = "BTHUSB";
         if (CM_Get_Device_ID_List_SizeW(out int size, service, Flags) != 0) return [];
         var ids = new char[size];
@@ -47,15 +48,15 @@ record Radio(string Id, string Name, int Problem, bool Started)
 static class SwitchRadio
 {
     // No device is touched until an elevated user confirms a validated pair.
-    public static async Task<bool> Execute(string from, string to, Func<Radio, Radio, bool> confirm,
-        Func<Radio, bool> keep, Func<Radio[]> inventory, Func<string, string, Task> change)
+    public static async Task<bool> Execute(string from, string to, Func<Radio, Radio, Task<bool>> confirm,
+        Func<Radio, Task<bool>> keep, Func<Radio[]> inventory, Func<string, string, Task> change)
     {
         var radios = inventory();
         var old = radios.SingleOrDefault(r => r.Id == from && r.Active);
         var next = radios.SingleOrDefault(r => r.Id == to && !r.Active);
         if (old == null || next == null || radios.Count(r => r.Active) != 1)
             throw new IOException("Bluetooth hardware changed. Reopen the receiver list.");
-        if (!confirm(old, next)) return false;
+        if (!await confirm(old, next)) return false;
         async Task<bool> Started(Radio r)
         {
             for (int i = 0; i < 20; i++)
@@ -77,7 +78,7 @@ static class SwitchRadio
                 await change("/enable-device", next.Id);
             }
             if (!await Started(next)) throw new IOException("The requested Bluetooth adapter did not start.");
-            accepted = keep(next) && await Started(next);
+            accepted = await keep(next) && await Started(next);
             return accepted;
         }
         finally

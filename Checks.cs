@@ -1,4 +1,4 @@
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using System.Net.Sockets;
 using System.Net;
 namespace WattStudio;
@@ -10,19 +10,18 @@ partial class MainWindow
     }
     internal static void Render(Window w, string name, int width = 1180, int height = 748)
     {
-        var content = (FrameworkElement)w.Content;
-        content.Measure(new Size(width, height));
-        content.Arrange(new Rect(0, 0, width, height));
-        content.UpdateLayout();
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        var backdrop = new DrawingVisual();
-        using (var dc = backdrop.RenderOpen()) dc.DrawRectangle(w.Background, null, new Rect(0, 0, width, height));
-        bitmap.Render(backdrop);
+        w.Width = width; w.Height = height;
+        if (!w.IsVisible) w.Show();
+        w.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)w.Content!;
+        var size = new Size(width, height);
+        content.Measure(size);
+        content.Arrange(new Rect(size));
+        using var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
+        if (content is Panel panel) panel.Background ??= w.Background ?? WattStudio.Theme.Panel;
         bitmap.Render(content);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(name + ".png");
-        encoder.Save(stream);
+        bitmap.Save(name + ".png");
     }
 
     static async Task Loopback(int profile, int expected)
@@ -66,8 +65,8 @@ partial class MainWindow
         folder = Path.GetFullPath("TestRides");
         Render(this, "welcome");
         const string fullName = "Wattage Analysis & Trainer Testing Studio";
-        string header = new System.Windows.Documents.TextRange(Expansion.ContentStart, Expansion.ContentEnd).Text;
-        Verify(Title.Contains(fullName) && header == fullName, "WATTS title and header: " + header);
+        string? header = Expansion.Text;
+        Verify(Title!.Contains(fullName) && header == fullName, "WATTS title and header: " + header);
         DemoClick(this, new());
         Verify(n == 3 && Graph.Data.Rows.Count >= 180, "demo");
         Render(this, "demo");
@@ -75,7 +74,7 @@ partial class MainWindow
         CheckUi();
         Graph.Difference = true; Graph.Reference = 1; Graph.Selection = (40, 100);
         Graph.Smoothing = 3; Refresh();
-        Render(this, "comparison", 966, 606);
+        Render(this, "comparison", 980, 650);
         RecordClick(this, new());
         await Task.Delay(1150);
         Tick();

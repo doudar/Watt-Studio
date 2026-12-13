@@ -13,6 +13,20 @@ static class TelemetryChecks
 
     public static async Task Run()
     {
+#if !WINDOWS
+        var cps = Power.UUID(0x1818);
+        var plan = Power.Subscriptions([
+            new(cps, Power.UUID(0x2a63), 3, false, true, false),
+            new(cps, Power.UUID(0x2a66), 5, true, true, false),
+            new(cps, Guid.NewGuid(), 7, true, true, true),
+            new(cps, Guid.NewGuid(), 8, false, true, true),
+            new(Power.UUID(0x180f), Power.UUID(0x2a19), 11, false, false, true),
+            new(Power.UUID(0x180f), Power.UUID(0x2a19), 12, false, true, true),
+            new(Power.UUID(0x1812), Guid.NewGuid(), 13, false, true, true)
+        ]);
+        Verify(plan.Select(ch => ch.Handle).SequenceEqual([3, 8, 11, 12]) && !plan[1].Read
+            && plan[2].Poll && plan[3].Instance == 2, "BLE helper excludes controls and HID, numbers battery services");
+#endif
         var decoder = new GattDecoder(2000);
         TelemetryFrame Packet(int id, params byte[] bytes) => decoder.Decode(Power.UUID(id), bytes);
         var cp = Packet(0x2a63, 3, 0, 200, 0, 110);

@@ -95,7 +95,7 @@ static class AntHub
             catch (Exception e)
             {
                 State(e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException
-                    ? "Garmin ANT+ driver missing. Install its x64 libusb0 driver." : e.Message);
+                    ? AntUsb.MissingDriver : e.Message);
                 for (int i = 0; i < 30; i++)
                 {
                     lock (gate) { if (closing || listeners.Count == 0) break; }
