@@ -62,6 +62,7 @@ partial class MainWindow
     internal async Task Check()
     {
         timer.Stop();
+        CheckBatch();
         folder = Path.GetFullPath("TestRides");
         Render(this, "welcome");
         const string fullName = "Wattage Analysis & Trainer Testing Studio";
@@ -109,11 +110,7 @@ partial class MainWindow
         Verify(Power.Watts(ft, [65, 0, 7, 1]) == 263 && Power.Watts(ft, [64, 0, 0, 0]) == null
             && Power.Watts(ft, [0x7e, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 1]) == 266, "FTMS flags");
         await Task.WhenAll(Loopback(0, 298), Loopback(1, 225));
-        var picker = new Picker([]);
-        picker.AntFound(new(11, 12345, 212));
-        picker.AntFound(new(17, 12345, 215));
-        Render(picker, "picker", 559, 616);
-        Verify(picker.Nearby.Items.Count == 2, "show independent ANT profiles");
+        Picker.CheckSelection();
         Render(new Receivers(false), "receivers", 545, 480);
         await CompareWindow.CheckImports();
         CheckAnt();

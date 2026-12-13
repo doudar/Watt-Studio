@@ -89,16 +89,27 @@ partial class MainWindow : Window
     }
     void AddClick(object sender, RoutedEventArgs e)
     {
-        if (Recording || review || demo || meters.Count >= 8) return;
+        if (Recording || review || demo || meters.Count >= Picker.MaxSensors) return;
         var picker = new Picker(meters) { Owner = this };
-        if (picker.ShowDialog() != true || picker.Result is not Source src) return;
-        string name = src.Name;
-        int index = 2;
-        while (meters.Any(m => m.Source.Label == src.Label)) src = src with { Name = name + " (" + (index++) + ")" };
-        var meter = new Meter(src);
-        meters.Add(meter);
+        if (picker.ShowDialog() == true)
+            AddSensors(picker.Results, meter => meter.Start(recorder.Receive));
+    }
+    void AddSensors(IReadOnlyList<Source> sources, Action<Meter> start)
+    {
+        int first = meters.Count;
+        if (sources.Count == 0 || sources.Count > Picker.MaxSensors - first) return;
+        var names = meters.Select(m => m.Source.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources)
+        {
+            string name = source.Name;
+            int suffix = 2;
+            while (!names.Add(name)) name = $"{source.Name} ({suffix++})";
+            meters.Add(new Meter(source with { Name = name }));
+        }
+        // Register the whole batch before any transport can emit its first sample.
+        // Start schedules BLE and DirCon work or joins the shared ANT+ listener.
         ResetLive();
-        meter.Start(recorder.Receive);
+        for (int i = first; i < meters.Count; ++i) start(meters[i]);
     }
     void DemoClick(object sender, RoutedEventArgs e)
     {
@@ -301,7 +312,7 @@ partial class MainWindow : Window
         Welcome.Visibility = Visible(n == 0);
         Dashboard.Visibility = Visible(n > 0);
         ReceiverButton.IsEnabled = OpenButton.IsEnabled = !Recording;
-        AddButton.Visibility = Visible(!demo && !review && !Recording && n < 8);
+        AddButton.Visibility = Visible(!demo && !review && !Recording && n < Picker.MaxSensors);
         LeaveButton.Visibility = Visible(!Recording && demo && !opened);
         LeaveButton.Content = "Exit demo";
         Mode.Text = Recording ? (demo ? "DEMO REC" : "REC") : review ? "REVIEW" : demo ? "DEMO" : n == 0 ? "READY" : "LIVE";

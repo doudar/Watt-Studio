@@ -1,4 +1,4 @@
-# Watt-Studio 2.0
+# Watt-Studio 2.0.1
 
 **WATTS** stands for **W**attage **A**nalysis & **T**rainer **T**esting **S**tudio.
 
@@ -69,8 +69,8 @@ Finish any recording and close the old app before connecting the same meters. Wa
 ## First ride
 
 1. Wake the power meters by turning the cranks. For DirCon, connect the PC and trainer to the same local network.
-2. Click **Add sensor** and choose a device. If a Bluetooth meter is missing, enable **Show other BLE devices**. For manual DirCon, enter the hostname or IP and the advertised TCP port. The default is 8081. Give each device a short display name if desired.
-3. Repeat for up to eight sources. For ANT+, click **Scan ANT+** and select a meter by device number. You can compare one device over several transports, subject to device limits. If another app has the only available Bluetooth connection, disconnect it first. Hover over a meter's status for details.
+2. Click **Add sensor** and check all the devices you want to connect. You can mix BLE, ANT+ and DirCon devices, up to eight sources in total. Choose **Scan ANT+** to find sensors by device number. If a Bluetooth sensor is missing, enable **Show other BLE devices**. For manual DirCon, enter the hostname or IP and the advertised TCP port, then click **Add to list**. The default port is 8081.
+3. Each selected row has its own optional display name and wheel circumference. Click **Connect** once to start all selected sensors. You can compare a device over several transports, subject to device limits. If another app has the only available Bluetooth connection, disconnect it first. Hover over a sensor's status for details.
 4. Check that the meters are live and click **Record**. This starts a fresh timeline for all meters. **Stop & save** ends recording and opens review. **New ride** returns to live preview.
 5. Click **Open CSV** to revisit a session. **Try a demo ride** from the welcome screen creates a three-meter simulation. Demo recordings are marked separately.
 

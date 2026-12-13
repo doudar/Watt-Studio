@@ -12,7 +12,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Watt-Studio.ico</ApplicationIcon>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <RootNamespace>WattStudio</RootNamespace>
     <AssemblyName>Watt-Studio</AssemblyName>
     <Product>Watt-Studio</Product>
