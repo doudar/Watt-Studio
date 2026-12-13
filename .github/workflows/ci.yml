@@ -177,7 +177,9 @@ jobs:
     needs: [web, release]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Pages counts queue time and file sync against its own deadline too.
+    # Give the action time to report its result before the runner stops it.
+    timeout-minutes: 35
     permissions:
       pages: write
       id-token: write
@@ -188,3 +190,5 @@ jobs:
       - name: Deploy tested browser build
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          timeout: 1800000
