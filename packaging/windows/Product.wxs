@@ -9,6 +9,7 @@
     <Icon Id="WattStudio.ico" SourceFile="$(var.Root)\Watt-Studio.ico" />
     <Property Id="ARPPRODUCTICON" Value="WattStudio.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/doudar/Watt-Studio" />
+    <?include Setup.wxi ?>
 
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="LocalAppDataFolder">
@@ -17,6 +18,7 @@
           <RegistryValue Root="HKCU" Key="Software\Watt-Studio\Installer" Name="Version"
                          Value="$(var.Version)" Type="string" KeyPath="yes" />
           <File Id="WattStudioExe" Source="$(var.Executable)" />
+          <File Id="WattStudioReadme" Source="$(var.Readme)" />
           <File Source="$(var.Root)\LICENSE" />
           <Shortcut Id="LaunchStudio" Directory="ProgramMenuFolder" Name="Watt-Studio"
                     Target="[#WattStudioExe]" WorkingDirectory="INSTALLFOLDER" Icon="WattStudio.ico" />

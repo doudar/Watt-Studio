@@ -43,12 +43,7 @@ partial class MainWindow : Window
             e.Handled = true;
         });
         foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
-        foreach (string path in earlier)
-        {
-            var link = new Button { Content = "Open " + Directory.GetParent(path)!.Name + " ride", Classes = { "Ghost" } };
-            link.Click += (_, _) => BrowseRides(path);
-            EarlierButtons.Children.Add(link);
-        }
+        EarlierRideSlot.Content = EarlierRideLink(earlier, BrowseRides);
         Graph.Changed = Refresh;
         timer.Tick += (_, _) => Tick();
         Closing += (_, _) =>
@@ -188,6 +183,27 @@ partial class MainWindow : Window
         UpdateCards();
     }
     void OpenClick(object? sender, RoutedEventArgs e) => BrowseRides(Directory.Exists(folder) ? folder : earlier.FirstOrDefault() ?? folder);
+
+    static Button? EarlierRideLink(string[] paths, Action<string> browse)
+    {
+        if (paths.Length == 0) return null;
+        var link = new Button { Content = "Open earlier ride…", Classes = { "Ghost" } };
+        if (paths.Length == 1)
+        {
+            link.Click += (_, _) => browse(paths[0]);
+            return link;
+        }
+        // Only show the old directory names when a folder choice is needed.
+        link.Content = "Open earlier ride  ▾";
+        var items = paths.Select(path =>
+        {
+            var item = new MenuItem { Header = Path.GetRelativePath(Documents, path) };
+            item.Click += (_, _) => browse(path);
+            return item;
+        }).ToArray();
+        link.Flyout = new MenuFlyout { Placement = PlacementMode.Bottom, ItemsSource = items };
+        return link;
+    }
 
     async void BrowseRides(string initial)
     {

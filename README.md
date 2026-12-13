@@ -12,7 +12,7 @@ Choose your installer from the [latest release](https://github.com/doudar/Watt-S
 
 | System | Installer | Setup |
 | --- | --- | --- |
-| Windows 10 version 2004 or later and Windows 11, x64 | `win-x64.msi` | Installs for your account and adds a Start menu shortcut. |
+| Windows 10 version 2004 or later and Windows 11, x64 | `win-x64.msi` | Installs for your account and adds a Start menu shortcut. On the last screen, choose **Start Watt-Studio** or **View the README**, or both, then click **Finish**. |
 | macOS, Apple Silicon or Intel | `osx-arm64.pkg` or `osx-x64.pkg` | Installs in Applications. Allow Bluetooth and local network access for sensor discovery. |
 | Debian or Ubuntu desktop, x64 | `linux-x64.deb` | Use `sudo apt install ./Watt-Studio-*-linux-x64.deb` in the download directory. Bluetooth uses BlueZ. The desktop requires X11 or XWayland. |
 
@@ -70,9 +70,9 @@ Choose **GPS tracks** to overlay the courses. Use the checkboxes to show or hide
 
 Compare up to eight sources. Each column of a native recording CSV counts as a source. The importer accepts uncompressed files up to 128 MB, up to 500,000 points per source, and a comparison span up to seven days. Timed samples are grouped into one-second bins. Within a bin, scalar readings are averaged, and distance and position use the last measurement. FIT workout instructions without activity records cannot be plotted.
 
-## Opening rides from CrankDelta or MeterScope
+## Opening earlier recordings
 
-Finish any recording and close the old app before connecting the same meters. Watt-Studio reads earlier session CSVs directly. The welcome screen shows **Open CrankDelta ride** or **Open MeterScope ride** for each earlier recordings folder it finds under Documents. **Open CSV** also accepts these files. The original rides and raw logs stay in place. New recordings go to `Documents/Watt-Studio/Recordings`.
+Choose **Open earlier ride** on the welcome screen to browse recordings from previous versions. This option appears when Watt-Studio finds an earlier recordings folder under Documents. If it finds both folders, choose the one to browse. **Open CSV** also accepts these files. The original rides and raw logs stay in place. New recordings go to `Documents/Watt-Studio/Recordings`.
 
 ## First ride
 

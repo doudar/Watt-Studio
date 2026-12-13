@@ -67,6 +67,7 @@ partial class MainWindow
         const string fullName = "Wattage Analysis & Trainer Testing Studio";
         string? header = Expansion.Text;
         Verify(Title!.Contains(fullName) && header == fullName, "WATTS title and header: " + header);
+        CheckEarlierRides();
         DemoClick(this, new());
         Verify(n == 3 && Graph.Data.Rows.Count >= 180, "demo");
         Render(this, "demo");

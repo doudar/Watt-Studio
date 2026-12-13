@@ -67,7 +67,7 @@
             </Border>
             <StackPanel Margin="0,11,0,0" Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button Classes="Ghost" Click="DemoClick" Foreground="{StaticResource Rust}" Content="Try a demo ride"/>
-                <StackPanel Name="EarlierButtons" Orientation="Horizontal"/>
+                <ContentControl x:Name="EarlierRideSlot"/>
             </StackPanel>
         </StackPanel>
     </Grid>

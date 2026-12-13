@@ -2,6 +2,30 @@ namespace WattStudio;
 
 partial class MainWindow
 {
+    void CheckEarlierRides()
+    {
+        var paths = new[] { "CrankDelta", "MeterScope" }
+            .Select(name => Path.Combine(Documents, name, "Recordings")).ToArray();
+        var openedPaths = new List<string>();
+        Verify(EarlierRideLink([], openedPaths.Add) == null, "no earlier ride link without old folders");
+        foreach (var path in paths)
+        {
+            var single = EarlierRideLink([path], openedPaths.Add)!;
+            Verify(single.Content is "Open earlier ride…" && single.Flyout == null, "one unbranded earlier ride link");
+            single.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        Verify(openedPaths.SequenceEqual(paths), "each earlier folder opens directly when found alone");
+        openedPaths.Clear();
+        var link = EarlierRideLink(paths, openedPaths.Add)!;
+        Verify(link.Content is "Open earlier ride  ▾", "one welcome action for both earlier folders");
+        var choices = ((MenuFlyout)link.Flyout!).ItemsSource!.Cast<MenuItem>().ToArray();
+        Verify(choices.Length == 2 && !Equals(choices[0].Header, choices[1].Header), "earlier folder choices are distinct");
+        foreach (var item in choices) item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Verify(openedPaths.SequenceEqual(paths), "menu keeps earlier recording locations intact");
+        Verify(earlier.Length == 0 ? EarlierRideSlot.Content == null : EarlierRideSlot.Content is Button,
+            "welcome screen includes at most one earlier ride shortcut");
+    }
+
     void CheckUi()
     {
         Verify(fields.Contains(Metric.Power) && fields.Contains(Metric.Cadence) && fields.Contains(Metric.Heart), "starter charts");

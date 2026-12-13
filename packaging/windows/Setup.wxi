@@ -1,0 +1,63 @@
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Binary Id="StudioLogo" SourceFile="$(var.Logo)" />
+  <Property Id="DefaultUIFont" Value="StudioFont" />
+  <Property Id="LaunchStudio" Value="1" />
+  <Property Id="WixShellExecTarget" Value="[#WattStudioReadme]" />
+  <CustomAction Id="OpenReadme" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Return="ignore" Impersonate="yes" />
+  <CustomAction Id="StartWattStudio" FileRef="WattStudioExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+
+  <UI>
+    <TextStyle Id="StudioFont" FaceName="Segoe UI" Size="9" />
+    <TextStyle Id="StudioTitle" FaceName="Segoe UI" Size="13" Bold="yes" />
+    <Dialog Id="StudioWelcome" Width="330" Height="166" Title="Watt-Studio Setup">
+      <Control Id="Logo" Type="Bitmap" X="16" Y="14" Width="36" Height="32" Text="StudioLogo" />
+      <Control Id="Title" Type="Text" X="60" Y="17" Width="254" Height="24" Text="{\StudioTitle}Install Watt-Studio [ProductVersion]" />
+      <Control Id="Body" Type="Text" X="60" Y="49" Width="250" Height="56"
+               Text="Setup will install Watt-Studio for your account and add it to the Start menu. Close Watt-Studio before continuing." />
+      <Control Id="Line" Type="Line" X="0" Y="122" Width="330" Height="1" />
+      <Control Id="Install" Type="PushButton" X="180" Y="134" Width="64" Height="21" Default="yes" Text="&amp;Install">
+        <Publish Event="EndDialog" Value="Return" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" X="250" Y="134" Width="64" Height="21" Cancel="yes" Text="Cancel">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="StudioProgress" Width="330" Height="166" Title="Watt-Studio Setup" Modeless="yes">
+      <Control Id="Title" Type="Text" X="16" Y="17" Width="298" Height="24" Text="{\StudioTitle}Installing Watt-Studio" />
+      <Control Id="Status" Type="Text" X="16" Y="52" Width="298" Height="24">
+        <Subscribe Event="ActionText" Attribute="Text" />
+      </Control>
+      <Control Id="Progress" Type="ProgressBar" X="16" Y="80" Width="298" Height="15" ProgressBlocks="yes">
+        <Subscribe Event="SetProgress" Attribute="Progress" />
+      </Control>
+      <Control Id="Line" Type="Line" X="0" Y="122" Width="330" Height="1" />
+      <Control Id="Cancel" Type="PushButton" X="250" Y="134" Width="64" Height="21" Cancel="yes" Text="Cancel">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="StudioFinish" Width="330" Height="166" Title="Watt-Studio Setup">
+      <Control Id="Logo" Type="Bitmap" X="16" Y="14" Width="36" Height="32" Text="StudioLogo" />
+      <Control Id="Title" Type="Text" X="60" Y="17" Width="254" Height="24" Text="{\StudioTitle}Watt-Studio is ready" />
+      <Control Id="Body" Type="Text" X="60" Y="43" Width="254" Height="23" Text="You can also open Watt-Studio from the Start menu." />
+      <Control Id="LaunchCheck" Type="CheckBox" X="60" Y="70" Width="240" Height="17" Property="LaunchStudio"
+               CheckBoxValue="1" Text="&amp;Start Watt-Studio" />
+      <Control Id="ReadmeCheck" Type="CheckBox" X="60" Y="91" Width="240" Height="17" Property="ViewReadme"
+               CheckBoxValue="1" Text="&amp;View the README" />
+      <Control Id="Line" Type="Line" X="0" Y="122" Width="330" Height="1" />
+      <Control Id="Finish" Type="PushButton" X="250" Y="134" Width="64" Height="21" Default="yes" Text="&amp;Finish">
+        <Publish Event="DoAction" Value="OpenReadme" Condition='ViewReadme = "1"' Order="1" />
+        <Publish Event="DoAction" Value="StartWattStudio" Condition='LaunchStudio = "1"' Order="2" />
+        <Publish Event="EndDialog" Value="Return" Order="3" />
+      </Control>
+    </Dialog>
+  </UI>
+
+  <!-- Only a successful, interactive install or upgrade offers to open files. -->
+  <InstallUISequence>
+    <Show Dialog="StudioWelcome" Before="StudioProgress" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
+    <Show Dialog="StudioProgress" Before="ExecuteAction" Condition='NOT Installed AND NOT (REMOVE~="ALL")' />
+    <Show Dialog="StudioFinish" OnExit="success" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
+  </InstallUISequence>
+</Include>
