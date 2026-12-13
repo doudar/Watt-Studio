@@ -5,7 +5,8 @@ import { host } from "./host.mjs";
 
 // Use real Chrome on the published, trimmed browser build. Avalonia paints
 // controls on a canvas, so position the clicks at a fixed logical viewport.
-const site = await host(process.argv[2] || "artifacts/web/wwwroot");
+const target = process.argv[2] || "artifacts/web/wwwroot";
+const site = target.startsWith("https://") ? null : await host(target);
 const browser = await chromium.launch({channel: "chrome", headless: true});
 const page = await browser.newPage({viewport: {width:1280,height:820}, acceptDownloads:true});
 const errors = [];
@@ -26,10 +27,20 @@ async function exportCsv() {
     return (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
 }
 try {
-    await page.goto(site.url);
-    await page.waitForSelector('html[data-studio="ready"]');
-    await page.waitForSelector("canvas");
-    await page.waitForTimeout(1500);
+    await page.goto(site?.url ?? target, { waitUntil: "domcontentloaded", timeout: 60000 });
+    if (process.argv[3]) {
+        const base = await page.evaluate(() => document.querySelector("base")?.getAttribute("href"));
+        assert.equal(base, "./" + process.argv[3] + "/",
+            "Pages is not serving this build yet");
+    }
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector("canvas");
+        return !document.querySelector("#load-error").hidden ||
+            (document.documentElement.dataset.studio === "ready" && canvas?.width > 1 &&
+             canvas.height > 1 && document.querySelector(".avalonia-splash").classList.contains("splash-close"));
+    }, null, { timeout: 90000 });
+    assert.equal(await page.locator("#load-error").isVisible(), false, await page.locator("#reason").textContent());
+    await page.locator(".avalonia-splash").waitFor({state:"hidden"});
     await click(848, 622); // Explore demo
     const demo = await exportCsv();
     assert.equal(demo.length, 722);
@@ -55,5 +66,5 @@ try {
     throw error;
 } finally {
     await browser.close();
-    site.close();
+    site?.close();
 }

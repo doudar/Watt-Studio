@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="./">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#edece7">
   <meta name="description" content="Compare power meters, heart rate, cadence and GPS from FIT, GPX and Watt-Studio recordings, or record Bluetooth sensors locally in your browser.">
@@ -15,7 +16,7 @@
       <div>
         <img src="./Brand.png" width="60" height="60" alt="">
         <h1>Watt-Studio</h1>
-        <p id="status" role="status">Loading analysis tools…</p>
+        <p id="status" role="status">Starting Watt-Studio…</p>
         <progress aria-label="Loading Watt-Studio"></progress>
         <noscript>Enable JavaScript and WebAssembly to start Watt-Studio.</noscript>
       </div>
@@ -23,11 +24,62 @@
   </div>
   <div id="load-error" role="alert" hidden>
     <h2>Watt-Studio couldn’t load</h2>
-    <p>Check your connection and use a current browser with WebAssembly enabled.</p>
-    <a href="./">Try again</a> · <a href="https://github.com/doudar/Watt-Studio/releases/latest">Get the desktop app</a>
+    <p id="reason"></p>
+    <div><button id="retry" type="button">Try again</button> · <a href="https://github.com/doudar/Watt-Studio/releases/latest">Get the desktop app</a></div>
   </div>
-  <script src="./bluetooth.js"></script>
-  <script src="./files.js"></script>
-  <script type="module" src="./main.js"></script>
+  <script type="module">
+    // Keep recovery in the HTML. A server can return an empty, successful
+    // response for the very script that should start the application.
+    const error = document.querySelector("#load-error");
+    const status = document.querySelector("#status");
+    const progress = document.querySelector("progress");
+    const splash = document.querySelector(".avalonia-splash");
+    let timer;
+    let failed = false;
+    document.querySelector("#retry").onclick = () => location.reload();
+
+    function report(message) {
+      clearTimeout(timer);
+      if (splash.classList.contains("splash-close")) return;
+      document.querySelector("#reason").textContent = message;
+      error.hidden = false;
+    }
+
+    function update(message, loaded, total) {
+      if (failed) return;
+      clearTimeout(timer);
+      error.hidden = true;
+      status.textContent = message;
+      if (total) {
+        progress.max = total;
+        progress.value = loaded;
+      } else {
+        progress.removeAttribute("value");
+      }
+      timer = setTimeout(() => report("Startup stopped making progress. Check your connection and try again."), 45000);
+    }
+
+    // Avalonia closes the splash on its first animation frame. A slow
+    // download or a background tab can still recover after the timeout.
+    const observer = new MutationObserver(() => {
+      if (splash.classList.contains("splash-close")) {
+        clearTimeout(timer);
+        error.hidden = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(splash, { attributes: true, attributeFilter: ["class"] });
+    try {
+      update("Loading analysis tools…");
+      const { start } = await import("./main.js");
+      await start(update);
+    } catch (cause) {
+      failed = true;
+      console.error("Watt-Studio startup failed", cause);
+      report(typeof WebAssembly === "undefined"
+        ? "Enable WebAssembly in your browser to run Watt-Studio."
+        : "The browser couldn’t load all the app files. Check your connection and try again.");
+    }
+  </script>
 </body>
 </html>
