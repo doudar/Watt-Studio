@@ -4,13 +4,15 @@
 
 Watt-Studio is a cycling and running recorder and activity analyzer for the web, Windows, macOS and Linux. Record up to eight sensors, overlay their readings and measure the difference against a reference meter over any interval.
 
-**[Open Watt-Studio in your browser](https://doudar.github.io/Watt-Studio/)** · [Download the desktop app](https://github.com/doudar/Watt-Studio/releases/latest)
+**[Open Watt-Studio in your browser](https://doudar.github.io/Watt-Studio/)** · [Save the offline web app](https://github.com/doudar/Watt-Studio/releases/latest/download/Watt-Studio.html) · [Download the desktop app](https://github.com/doudar/Watt-Studio/releases/latest)
 
 ![Watt-Studio comparing three simulated power meters](docs/dashboard.png)
 
 ## Use the web app
 
 Open [Watt-Studio](https://doudar.github.io/Watt-Studio/) and choose **Explore demo** to compare three simulated power meters. Try **Analysis** to find a dropout and measure the differences. A larger screen works best for detailed analysis.
+
+If Pages opens a blank tab, try the [alternate page](https://doudar.github.io/Watt-Studio/launch.html) or [download Watt-Studio.html](https://github.com/doudar/Watt-Studio/releases/latest/download/Watt-Studio.html) from GitHub Releases. Open the saved file directly in your browser. Import, comparison and export work without a connection. Online map tiles still require internet access. Browser permissions for Bluetooth may differ for local files.
 
 - Choose **Import files** or drop FIT, GPX or Watt-Studio CSV files onto the page. Select a CSV alongside its matching file from the `Telemetry` folder to include heart rate, cadence and other channels. You can also open a complete Watt-Studio session ZIP. The web limit is 128 MB per selection, including expanded session data.
 - For live measurements, choose **Record via Bluetooth** in a browser with Web Bluetooth support, such as Chrome or Edge on a supported system. Use **Add sensor** once per device and grant access in the browser picker. Keep the tab visible during recording. **Stop** ends capture. Choose **Download ZIP** to save the recording with all channels and raw packets. You can return from **Review recording** to download the ZIP.
@@ -153,9 +155,9 @@ Open [localhost](http://127.0.0.1:8080/). Use HTTPS for remote hosting. The serv
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) tests branch pushes and pull requests on Windows, Linux, both Mac architectures and the browser. Desktop jobs run the headless checks and build self-contained installers. The browser job tests simulated Bluetooth devices and runs the published site under the project URL path in headless Chrome. The [Windows](packaging/windows/build.ps1), [Linux](packaging/linux/build.sh) and [macOS](packaging/macos/build.sh) scripts are also usable on their respective hosts.
 
-A push to `main` or a manual run on `main` publishes after every platform passes. Other branches and pull requests only produce temporary workflow artifacts. The release job tags the tested commit, uploads all four installers and checksums to a draft, then publishes the GitHub Release. A separate job deploys the tested site to GitHub Pages using the `github-pages` environment. Only the release job can write repository contents. Only the deployment job receives Pages and OIDC write permissions.
+A push to `main` or a manual run on `main` publishes after every platform passes. Other branches and pull requests only produce temporary workflow artifacts. The release job tags the tested commit, uploads all four installers, the standalone web app and checksums to a draft, then publishes the GitHub Release. A separate job deploys the tested site to GitHub Pages using the `github-pages` environment. Only the release job can write repository contents. Only the deployment job receives Pages and OIDC write permissions.
 
-The Pages build places scripts and WebAssembly files under the commit ID so each deployment gets fresh asset URLs. After deployment, a read-only job opens the public URL in Chrome, checks the commit and waits for the splash to disappear before testing the demo and CSV import and export.
+The Pages build embeds scripts, compressed WebAssembly resources, fonts and notices in one HTML file. The same file ships in the GitHub Release with its checksum. CI tests it over HTTP and directly from disk with networking disabled. After deployment, a read-only job opens the public URL in Chrome, checks the commit and waits for the splash to disappear before testing the demo and CSV import and export.
 
 The first tag uses the project version. The next release increments the patch number of the highest stable `vX.Y.Z` tag. Raise `Version` in `Watt-Studio.csproj` to start a new minor or major series. A rerun reuses an existing tag for that commit and skips an already published release.
 
@@ -168,6 +170,8 @@ npm ci --prefix Browser/tests --ignore-scripts
 node --test Browser/tests/bluetooth.test.mjs
 node Browser/tests/startup.mjs artifacts/web/wwwroot
 node Browser/tests/smoke.mjs artifacts/web/wwwroot
+node Browser/tests/package.mjs artifacts/web/wwwroot artifacts/pages
+node Browser/tests/smoke.mjs artifacts/pages/index.html local
 ```
 
 The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, local DirCon servers, simulated BLE and ANT+ messages, synthetic map responses, comparison analysis and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. With PowerShell 7, use the following commands. Each self-test creates an isolated directory under `artifacts/tests` for example recordings and screenshots.

@@ -1,5 +1,6 @@
 using Avalonia.Browser;
 using Avalonia.Controls.ApplicationLifetimes;
+using System.Runtime.InteropServices.JavaScript;
 
 namespace WattStudio;
 
@@ -7,8 +8,16 @@ public partial class App : Application
 {
     internal static bool IsTesting => false;
 
-    public static Task Main() => AppBuilder.Configure<App>()
-        .WithInterFont().StartBrowserAppAsync("out");
+    [JSImport("globalThis.wattAsset")]
+    private static partial string ResolveAsset(string name);
+
+    public static Task Main()
+    {
+        var options = new BrowserPlatformOptions();
+        if (JSHost.GlobalThis.HasProperty("wattAsset"))
+            options.FrameworkAssetPathResolver = ResolveAsset;
+        return AppBuilder.Configure<App>().WithInterFont().StartBrowserAppAsync("out", options);
+    }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 

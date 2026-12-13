@@ -1,15 +1,23 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { readFile, mkdir } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { host } from "./host.mjs";
 
 // Use real Chrome on the published, trimmed browser build. Avalonia paints
 // controls on a canvas, so position the clicks at a fixed logical viewport.
 const target = process.argv[2] || "artifacts/web/wwwroot";
-const site = target.startsWith("https://") ? null : await host(target);
+const offline = !target.startsWith("https://") && target.endsWith(".html");
+const site = offline || target.startsWith("https://") ? null : await host(target);
+const url = offline ? pathToFileURL(target).href : (site?.url ?? target);
 const browser = await chromium.launch({channel: "chrome", headless: true});
 const page = await browser.newPage({viewport: {width:1280,height:820}, acceptDownloads:true});
 const errors = [];
+if (offline) await page.context().setOffline(true);
+page.on("request", request => {
+    if (process.argv[3] && !request.isNavigationRequest() && /^(https?|file):/.test(request.url()))
+        errors.push("Unexpected external dependency " + request.url());
+});
 page.on("pageerror", err => errors.push(err.message));
 page.on("response", response => {
     if (response.status() >= 400) errors.push(response.status() + " " + response.url());
@@ -27,11 +35,15 @@ async function exportCsv() {
     return (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
 }
 try {
-    await page.goto(site?.url ?? target, { waitUntil: "domcontentloaded", timeout: 60000 });
+    const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
+    if (!offline) {
+        assert.equal(response.status(), 200);
+        assert.notEqual(response.headers()["content-length"], "0",
+            "Empty page from " + (response.headers()["x-github-request-id"] ?? url));
+    }
     if (process.argv[3]) {
-        const base = await page.evaluate(() => document.querySelector("base")?.getAttribute("href"));
-        assert.equal(base, "./" + process.argv[3] + "/",
-            "Pages is not serving this build yet");
+        const build = await page.evaluate(() => document.querySelector('meta[name="watt-build"]')?.content);
+        assert.equal(build, process.argv[3], "Unexpected or missing browser build");
     }
     await page.waitForFunction(() => {
         const canvas = document.querySelector("canvas");
@@ -58,7 +70,7 @@ try {
     assert.match(imported[0], /Test pedals/);
     assert.match(imported[2], /,283$/);
     assert.deepEqual(errors, []);
-    console.log("Browser loaded at /Watt-Studio/. Demo, file import and CSV downloads passed.");
+    console.log("Browser loaded", url, "Demo, file import and CSV downloads passed.");
 } catch (error) {
     console.error(errors);
     await mkdir("artifacts/tests", {recursive: true});

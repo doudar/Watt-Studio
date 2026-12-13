@@ -11,6 +11,8 @@ for suffix in win-x64.msi linux-x64.deb osx-arm64.pkg osx-x64.pkg; do
     [[ -s "installers/$file" ]] || { echo "Missing $file" >&2; exit 1; }
     assets+=("$file")
 done
+[[ -s installers/Watt-Studio.html ]] || { echo "Missing offline browser app" >&2; exit 1; }
+assets+=("Watt-Studio.html")
 (cd installers && sha256sum "${assets[@]}" > SHA256SUMS.txt)
 
 # A retry may find a tag or a partially uploaded draft. Never move a tag or
