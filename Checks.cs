@@ -8,7 +8,7 @@ partial class MainWindow
     {
         if (!ok) throw new Exception("Check failed: " + name);
     }
-    static void Render(Window w, string name, int width = 1180, int height = 748)
+    internal static void Render(Window w, string name, int width = 1180, int height = 748)
     {
         var content = (FrameworkElement)w.Content;
         content.Measure(new Size(width, height));
@@ -110,6 +110,7 @@ partial class MainWindow
         Render(picker, "picker", 559, 616);
         Verify(picker.Nearby.Items.Count == 2, "show independent ANT profiles");
         Render(new Receivers(false), "receivers", 545, 480);
+        await CompareWindow.CheckImports();
         CheckAnt();
         await CheckRadioSwitch();
         if (Environment.GetEnvironmentVariable("WATTSTUDIO_ANT_TEST") == "1") await CheckHardware();

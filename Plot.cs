@@ -27,13 +27,16 @@ class Plot : FrameworkElement
     public (int start, int end)? Selection;
     public (int first, int end) Bounds => Selection ?? (Span > 0 ? Math.Max(0, Data.Rows.Count - Span) : 0, Data.Rows.Count);
     public Action? Changed;
+    public Comparison? Study;
+    string Unit => Study?.Metric.Unit ?? "W";
+    string Tick(int t) => Study?.Tick(t) ?? Theme.Time(t);
     Point? pointer;
     int? anchor;
-    double X1 => 60;
-    double X2 => Math.Max(61, ActualWidth - 34);
+    double X1 => Study == null ? 60 : 82;
+    double X2 => Math.Max(61, ActualWidth - (Study == null ? 34 : 47));
     double Y2 => Math.Max(20, ActualHeight - 34);
     const double Y1 = 20;
-    int WidthSeconds => Math.Max(2, Selection?.end - Selection?.start ?? (Span == 0 ? Math.Max(30, Data.Rows.Count) : Span));
+    int WidthSeconds => Math.Max(2, Selection?.end - Selection?.start ?? (Span == 0 ? Math.Max(Study == null ? 30 : 2, Data.Rows.Count) : Span));
     int At(double x) => Math.Clamp(Bounds.first + (int)Math.Round((x - X1) / (X2 - X1) * (WidthSeconds - 1)), Bounds.first, Math.Max(Bounds.first, Bounds.end - 1));
     double X(int s) => X1 + (s - Bounds.first) * (X2 - X1) / (WidthSeconds - 1);
     public Plot()
@@ -81,7 +84,7 @@ class Plot : FrameworkElement
         if (key == cacheKey) return;
         cacheKey = key;
         values = new double[Data.Names.Length][];
-        double hi = Difference ? 10 : 100, lo = Difference ? -10 : 0;
+        double hi = Study != null ? double.NegativeInfinity : Difference ? 10 : 100, lo = Study != null ? double.PositiveInfinity : Difference ? -10 : 0;
         for (int i = 0; i < values.Length; i++)
         {
             var line = values[i] = new double[end - first];
@@ -102,7 +105,13 @@ class Plot : FrameworkElement
                 if (s >= first) line[s - first] = v;
             }
         }
-        if (Difference) { hi = Math.Max(hi, -lo); lo = -hi; }
+        if (!double.IsFinite(hi)) { hi = 1; lo = 0; }
+        if (Study != null && hi - lo < Math.Max(0.00001, Math.Abs(hi) * 1e-10))
+        {
+            double pad = Math.Max(0.001, Math.Abs(hi) * .02);
+            lo -= pad; hi += pad;
+        }
+        if (Difference) { hi = Math.Max(Math.Abs(hi), Math.Abs(lo)); lo = -hi; }
         double raw = (hi - lo) / 5;
         double scale = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         step = new[] { 1.0, 2, 2.5, 4, 5, 10 }.First(v => v * scale >= raw) * scale;
@@ -116,11 +125,11 @@ class Plot : FrameworkElement
         var (first, end) = Bounds;
         double Y(double w) => Y2 - (w - low) * (Y2 - Y1) / (high - low);
         var grid = new Pen(Theme.Grid, 1);
-        for (double tick = low; tick <= high + .0001; tick += step)
+        for (double tick = low; tick <= high + step / 100; tick += step)
         {
             double y = Y(tick);
             dc.DrawLine(tick == 0 && Difference ? new Pen(Theme.Faint, 1) : grid, new(X1, y), new(X2, y));
-            Label(dc, tick.ToString("0.#") + " W", X1 - 10, y, Theme.Faint, 1);
+            Label(dc, tick.ToString(step < .01 ? "0.#####" : step < 1 ? "0.##" : "0.#") + " " + (Unit.Length <= 5 ? Unit : ""), X1 - 10, y, Theme.Faint, 1);
         }
         int ticks = Math.Min(WidthSeconds - 1, Math.Clamp((int)((X2 - X1) / 105), 2, 8));
         int tickStride = (int)Math.Ceiling(WidthSeconds / (double)ticks);
@@ -131,7 +140,7 @@ class Plot : FrameworkElement
             int second = first + i * tickStride;
             double x = X(second);
             dc.DrawLine(new Pen(Theme.Ink("1D2939"), 1), new(x, Y1), new(x, Y2));
-            Label(dc, Theme.Time(second), x, Y2 + 18, Theme.Faint, .5);
+            Label(dc, Tick(second), x, Y2 + 18, Theme.Faint, .5);
         }
         for (int i = values.Length - 1; i >= 0; i--)
         {
@@ -170,13 +179,13 @@ class Plot : FrameworkElement
         double left = px + 245 > X2 ? px - 235 : px + 14;
         double top = Y1 + 3, height = 36 + values.Length * 21;
         dc.DrawRoundedRectangle(Theme.Ink("F509101B"), grid, new Rect(left, top, 220, height), 7, 7);
-        Label(dc, Theme.Time(pick), left + 12, top + 16, Theme.Text);
+        Label(dc, Tick(pick), left + 12, top + 16, Theme.Text);
         for (int i = 0; i < values.Length; i++)
         {
             double value = values[i][pick - first];
             if (!double.IsNaN(value)) dc.DrawEllipse(Theme.Colors[i], new Pen(Theme.Field, 1.5), new(px, Y(value)), 4, 4);
             Label(dc, Data.Names[i], left + 12, top + 39 + i * 21, Theme.Colors[i], 0, 126);
-            Label(dc, double.IsNaN(value) ? "—" : value.ToString(Difference ? "+0.0;-0.0;0" : "0.#") + " W", left + 207, top + 39 + i * 21, Theme.Text, 1);
+            Label(dc, double.IsNaN(value) ? "—" : value.ToString(Difference ? "+0.0##;-0.0##;0" : "0.###") + " " + Unit, left + 207, top + 39 + i * 21, Theme.Text, 1);
         }
     }
 }

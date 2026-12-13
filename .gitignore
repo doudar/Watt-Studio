@@ -16,6 +16,7 @@ artifacts/
 # Local rides and self-test artifacts
 *.csv
 *.fit
+*.gpx
 *.tcx
 Recordings/
 TestRides/
@@ -28,3 +29,7 @@ scan-test.txt
 /receivers.png
 /picker.png
 /ant-review.png
+/activities.png
+/developer.png
+/routes.png
+/roundtrip.csv

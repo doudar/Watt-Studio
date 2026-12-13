@@ -1,14 +1,54 @@
-# Watt-Studio 1.3
+# Watt-Studio 1.4
 
 **WATTS** stands for **W**attage **A**nalysis & **T**rainer **T**esting **S**tudio.
 
-Watt-Studio is a Windows cycling power analyzer. Record up to eight power sources, overlay their readings and measure the difference against a reference meter over any interval.
+Watt-Studio is a Windows recorder and activity analyzer for cycling and running. Record up to eight power sources, overlay their readings and measure the difference against a reference meter over any interval.
 
 ![Watt-Studio comparing three simulated power meters](docs/dashboard.png)
 
 ## Get started
 
 Use 64-bit Windows 10 (version 2004 or later) or Windows 11. [Build from source](#building-from-source) and launch `Watt-Studio.exe`. The published app includes its runtime. Select **Try demo** to explore the graphs without any hardware.
+
+## Compare FIT, GPX and Watt-Studio recordings
+
+Choose **Import FIT / GPX** on the welcome screen or **Compare files** in the header. Select multiple files at once or use **Add files**. You can also drop files into the comparison window. All processing and GPS drawing happen locally.
+
+![Running power comparison with two simulated recordings](docs/activities.png)
+
+### Pair activities
+
+- Choose a metric above the chart and select a reference with the circle beside a file. Each card shows its matching field. Change that field to compare channels with the same units, even when their names differ.
+- Use the duplicate icon on a card to compare two channels in one file. For example, select **Running power**, duplicate the watch file and choose the Connect IQ power field on the second card.
+- Recordings that overlap start aligned by UTC. Otherwise the app lines up their first samples. Use the alignment menu to switch between clock time, elapsed time and point order. A file without complete timestamps requires point order, which compares sample indices and cannot establish simultaneous readings.
+- To compensate for clock delay, use **Match current signal** in the alignment menu. It compares changes over five seconds, tests shifts up to 90 seconds in either direction, and skips ambiguous or weak matches. Review the offsets before interpreting differences. Power with distinct intervals works best. You can also type an offset and press Enter. Positive values move the file later. The same offset applies across metrics. Switching alignment modes resets offsets.
+- Drag over the graph to compare an interval. Switch metrics to inspect the same interval. **Difference** shows each value minus its reference. The table uses unsmoothed samples. **Paired** counts bins with both readings. Missing data stays blank. **Last** is the last available value in the selected range.
+- **Export selection** saves aligned values for the current metric to CSV, including the individual source fields. GPS exports include coordinates and separation in metres. These analysis exports differ from live recording CSVs and can contain sensitive location data.
+
+### Supported data
+
+| Metric | How Watt-Studio reads it |
+| --- | --- |
+| Heart rate | Recorded beats per minute, including GPX heart rate extensions |
+| Power | Recorded cycling watts, GPX power extensions and Watt-Studio recording columns |
+| Cadence | Cycling RPM and running steps per minute. FIT run cadence includes fractional strides and is doubled. GPX run cadence of up to 120 from a generic cad or cadence tag is treated as strides unless explicitly marked spm. |
+| Elevation | Enhanced FIT altitude when available, otherwise altitude or GPX elevation in metres |
+| Distance | Cumulative kilometres. When no distance is recorded, the app sums distances between GPS fixes within each segment. |
+| GPS tracks | Offline track overlay with zoom, pan and paired position separation in metres |
+| FIT developer fields | Numeric record channels including Connect IQ fields appear in the metric menu with their declared units. The developer field table also shows summary values and text, up to 1,000 entries per non-chart field. |
+| Running power | Native power in running sessions and recognized running-power extensions. An explicit running-power field can supply missing native values. Other watt fields can be paired manually. |
+
+For Polar, COROS, Garmin and Wahoo watches, choose an activity export containing the original metrics. FIT is preferable when GPX omits extensions. The app reads the fields the exporter includes. It does not estimate power from speed or connect to a watch account.
+
+### GPS comparison
+
+![Offline track overlay of simulated recordings](docs/routes.png)
+
+Choose **GPS tracks** to overlay the courses. Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for the paired positions. **Separation** charts the distance between corresponding fixes. Select an interval on this chart and return to **Tracks** to inspect the route segment. On untimed tracks, separation compares point order only.
+
+### File limits
+
+Compare up to eight sources. Each column of a native recording CSV counts as a source. The importer accepts uncompressed files up to 128 MB, up to 500,000 points per source, and a comparison span up to seven days. Timed samples are grouped into one-second bins. Within a bin, scalar readings are averaged, and distance and position use the last measurement. FIT workout instructions without activity records cannot be plotted.
 
 ## Opening rides from CrankDelta or MeterScope
 
@@ -62,7 +102,7 @@ dotnet publish .\Watt-Studio.csproj -c Release -o .\publish
 
 ## Tests
 
-The self-test uses simulated readings, two local DirCon servers and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. Run it from a scratch folder to keep the example recordings and screenshots together.
+The self-test generates paired FIT and GPX files with a known clock delay, GPS fixes and a scaled developer field. It also uses simulated readings, two local DirCon servers and simulated radio switches. It runs without a connected meter and leaves Windows receiver settings alone. Run it from a scratch folder to keep the example recordings and screenshots together.
 
 ```powershell
 $exe = (Resolve-Path .\publish\Watt-Studio.exe).Path
@@ -82,4 +122,4 @@ These optional environment variables enable additional checks.
 
 ## License
 
-Watt-Studio is available under the [MIT License](LICENSE). See [Notices](Notices) for runtime licenses and third-party notices.
+Watt-Studio is available under the [MIT License](LICENSE). The [Garmin FIT SDK](https://www.nuget.org/packages/Garmin.FIT.Sdk/21.214.0) is a separate dependency governed by its [own terms](Notices/Garmin-FIT-SDK.txt). See [Notices](Notices) for runtime licenses and third-party notices.

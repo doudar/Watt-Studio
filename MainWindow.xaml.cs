@@ -62,6 +62,17 @@ partial class MainWindow : Window
         Tick();
         Rebuild();
     }
+    CompareWindow? compare;
+    void CompareClick(object sender, RoutedEventArgs e)
+    {
+        if (compare != null) { compare.Activate(); return; }
+        var paths = CompareWindow.Pick(this);
+        if (paths.Length == 0) return;
+        compare = new CompareWindow { Owner = this };
+        compare.Closed += (_, _) => compare = null;
+        compare.Show();
+        _ = compare.Import(paths);
+    }
     void ReceiverClick(object sender, RoutedEventArgs e)
     {
         if (!Recording) new Receivers(meters.Any(m => m.Source.Address != 0)) { Owner = this }.ShowDialog();

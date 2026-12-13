@@ -80,7 +80,7 @@ sealed class Ride(string[] names, DateTimeOffset start)
         return new(n, sum / n, n == 0 ? double.NaN : peak, paired, diff / paired,
             baseline == 0 ? double.NaN : 100 * diff / baseline, absolute / paired);
     }
-    static string Field(string s)
+    internal static string Field(string s)
     {
         s = s.Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' ');
         if ("=+-@".Contains(s.TrimStart().FirstOrDefault())) s = "'" + s;
