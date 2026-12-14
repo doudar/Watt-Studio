@@ -27,6 +27,7 @@ static partial class WebBluetooth
 {
     [JSImport("globalThis.wattBle.problem")] internal static partial string Problem();
     [JSImport("globalThis.wattBle.notice")] internal static partial string Notice();
+    [JSImport("globalThis.wattBle.watchAdapter")] internal static partial void WatchAdapter();
     [JSImport("globalThis.wattBle.choose")] internal static partial void Choose(bool all);
     [JSImport("globalThis.wattBle.drain")] internal static partial string Drain();
     [JSImport("globalThis.wattBle.retry")] internal static partial void Retry(string id);

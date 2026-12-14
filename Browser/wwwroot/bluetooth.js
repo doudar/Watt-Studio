@@ -144,6 +144,29 @@ globalThis.wattBle = (() => {
         } catch (error) { fail(error.message || "Bluetooth connection failed."); }
     }
 
+    // This is an advisory check only. An OS receiver can change while the
+    // page is open. Never wait for it in the click handler or disable pairing.
+    const noAdapter = "Bluetooth is unavailable. Turn on Bluetooth or enable a receiver in system settings, then try Add sensor again.";
+    let stopWatching, probe = 0;
+    function watchAdapter() {
+        const ble = navigator.bluetooth;
+        if (stopWatching || !ble?.getAvailability) return;
+        async function refresh() {
+            const token = ++probe;
+            try {
+                const available = await ble.getAvailability();
+                if (token === probe) send("adapter", "", available ? "" : noAdapter);
+            } catch { /* An inconclusive check must not block the picker. */ }
+        }
+        addEventListener("focus", refresh);
+        ble.addEventListener?.("availabilitychanged", refresh);
+        stopWatching = () => {
+            removeEventListener("focus", refresh);
+            ble.removeEventListener?.("availabilitychanged", refresh);
+        };
+        return refresh();
+    }
+
     async function choose(all) {
         if (choosing || recording || devices.size >= 8) return;
         const launch = generation;
@@ -156,12 +179,21 @@ globalThis.wattBle = (() => {
                 ...(all ? {acceptAllDevices: true} : {filters: profiles.map(service => ({services: [service]}))})
             });
             if (launch !== generation) return;
+            probe++;
             const prior = devices.get(device.id);
             if (prior && !prior.closed) send("issue", "", "This sensor is already in the session.");
             else void connect(device);
         } catch (error) {
-            if (launch === generation && error.name !== "NotFoundError")
-                send("issue", "", error.message || "Bluetooth permission unavailable.");
+            if (launch !== generation) return;
+            // Chrome uses NotFoundError for both a missing adapter and a
+            // dismissed picker. Do not diagnose a radio failure on cancel.
+            if (/adapter|bluetooth (?:is )?(?:off|unavailable)/i.test(error.message))
+                send("adapter", "", noAdapter);
+            else if (error.name === "NotFoundError")
+                send("unselected", "", "No sensor selected. If the picker didn’t open, check that Bluetooth is on and a receiver is enabled.");
+            else if (error.name === "SecurityError" || error.name === "NotAllowedError")
+                send("issue", "", "Bluetooth access was blocked. Check this site’s Bluetooth permissions, then click Add sensor again.");
+            else send("issue", "", error.message || "Bluetooth permission unavailable.");
         } finally {
             if (launch === generation) { choosing = false; send("chosen"); }
         }
@@ -172,6 +204,9 @@ globalThis.wattBle = (() => {
     }
     function reset() {
         generation++;
+        probe++;
+        stopWatching?.();
+        stopWatching = undefined;
         choosing = recording = false;
         for (const entry of devices.values()) stop(entry);
         devices.clear();
@@ -182,5 +217,5 @@ globalThis.wattBle = (() => {
         if (recording) { event.preventDefault(); event.returnValue = true; }
     });
     addEventListener("pagehide", reset);
-    return {problem, notice, choose, drain, retry, remove, reset, setRecording: value => { recording = value; }};
+    return {problem, notice, watchAdapter, choose, drain, retry, remove, reset, setRecording: value => { recording = value; }};
 })();

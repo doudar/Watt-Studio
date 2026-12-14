@@ -6,7 +6,7 @@ import {readFileSync} from "node:fs";
 
 function browser(navigator, extra = {}) {
     const context = vm.createContext({
-        isSecureContext: true, navigator, addEventListener() {}, ...extra
+        isSecureContext: true, navigator, performance, addEventListener() {}, ...extra
     });
     vm.runInContext(readFileSync(new URL("../wwwroot/bluetooth.js", import.meta.url), "utf8"), context);
     return context.wattBle;
@@ -51,6 +51,51 @@ test("only desktop Chrome skips browser advice, independent of access to Bluetoo
     assert.match(blocked.notice(), /unavailable/);
 });
 
+test("receiver availability is advisory, updates on focus and cannot leak across visits", async () => {
+    const events = new EventTarget();
+    const bluetooth = new EventTarget();
+    let requests = 0, available = false;
+    bluetooth.getAvailability = async () => available;
+    bluetooth.requestDevice = async () => {
+        requests++;
+        throw new DOMException("Bluetooth adapter not available.", "NotFoundError");
+    };
+    const ble = browser({bluetooth}, {
+        addEventListener: events.addEventListener.bind(events),
+        removeEventListener: events.removeEventListener.bind(events)
+    });
+    const drain = () => JSON.parse(ble.drain() || "[]");
+    await ble.watchAdapter();
+    assert.equal(requests, 0);
+    assert.match(drain()[0].text, /enable a receiver/);
+    const choice = ble.choose(true);
+    assert.equal(requests, 1, "requestDevice must run synchronously even after a negative check");
+    await choice;
+    const failure = drain();
+    assert.deepEqual(failure.map(e => e.kind), ["adapter", "chosen"]);
+    assert.match(failure[0].text, /enable a receiver/);
+    available = true;
+    events.dispatchEvent(new Event("focus"));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(drain().map(e => [e.kind, e.text]), [["adapter", ""]]);
+    available = false;
+    bluetooth.dispatchEvent(new Event("availabilitychanged"));
+    ble.reset();
+    events.dispatchEvent(new Event("focus"));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(drain(), []);
+});
+
+test("a blocked picker reports a permission issue and remains retryable", async () => {
+    const ble = browser({bluetooth:{requestDevice() { throw new DOMException("Denied", "SecurityError"); }}});
+    for (const all of [true, false]) {
+        await ble.choose(all);
+        const batch = JSON.parse(ble.drain());
+        assert.deepEqual(batch.map(e => e.kind), ["issue", "chosen"]);
+        assert.match(batch[0].text, /permissions/);
+    }
+});
+
 test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async () => {
     const context = vm.createContext({
         isSecureContext: true, navigator: {}, performance, setInterval, clearInterval,
@@ -92,7 +137,9 @@ test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async
         assert.ok(drain().find(x => x.kind === "issue"));
         fake.select(99);
         await ble.choose(false);
-        assert.deepEqual(drain().map(x => x.kind), ["chosen"]);
+        const cancelled = drain();
+        assert.deepEqual(cancelled.map(x => x.kind), ["unselected", "chosen"]);
+        assert.match(cancelled[0].text, /No sensor selected/);
     } finally { ble.reset(); }
     assert.ok(fake.devices.every(d => !d.gatt.connected));
     assert.equal(ble.drain(), "");

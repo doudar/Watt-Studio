@@ -48,7 +48,7 @@ sealed class LiveView : StudioWindow
     Metric? preferred;
     bool picking, stopped, customized, updatingFields;
     int nextWheel, fieldCount = -1;
-    string problem = "";
+    string problem = "", adapter = "", pickerHint = "";
     static TextBlock Heading(string text) => new() { Text = text, Classes = { "SectionTitle" } };
     static TextBlock Hint(string text) => new() { Text = text, Classes = { "Help" }, TextWrapping = TextWrapping.Wrap };
     static Border Card(Control child) => new() { Classes = { "Panel" }, Padding = new Thickness(14), Child = child };
@@ -121,6 +121,7 @@ sealed class LiveView : StudioWindow
                 return;
             }
             picking = true;
+            pickerHint = "";
             note.Text = "";
             WebBluetooth.Choose(all.IsChecked == true);
             Update();
@@ -149,7 +150,11 @@ sealed class LiveView : StudioWindow
         {
             problem = WebBluetooth.Problem();
             BeginPreview();
-            if (problem.Length == 0) clock.Start();
+            if (problem.Length == 0)
+            {
+                WebBluetooth.WatchAdapter();
+                clock.Start();
+            }
         };
         Closed += (_, _) =>
         {
@@ -227,8 +232,10 @@ sealed class LiveView : StudioWindow
             string message = item.GetProperty("text").GetString()!;
             string kind = item.GetProperty("kind").GetString()!;
             if (kind == "chosen") { picking = false; continue; }
+            if (kind == "adapter") { adapter = message; continue; }
+            if (kind == "unselected") { pickerHint = message; continue; }
             if (kind == "issue") { Warn(message); continue; }
-            if (kind == "connecting") { Attach(id, message); continue; }
+            if (kind == "connecting") { adapter = pickerHint = ""; Attach(id, message); continue; }
             var sensor = sensors.Find(s => s.Meter.Source.Key == id);
             if (sensor == null) continue;
             var meter = sensor.Meter;
@@ -351,7 +358,11 @@ sealed class LiveView : StudioWindow
         }
         graph.IsVisible = shown.Length > 0 && recorder.Data.Rows.Count > 0;
         waiting.IsVisible = !graph.IsVisible;
+        string prompt = picking ? "Choose a sensor in your browser’s Bluetooth picker."
+            : adapter != "" ? adapter : pickerHint;
+        waiting.Foreground = !picking && adapter != "" ? Palette.Warning : Palette.Sub;
         waiting.Text = problem != "" ? problem
+            : !stopped && !saving && prompt != "" ? prompt
             : sensors.Count == 0 ? "Wake your Bluetooth sensors, then choose Add sensor to start a live preview."
             : fieldCount > 0 && shown.Length == 0 ? "No fields selected. Use Fields to show readings."
             : "Waiting for readings…";
@@ -360,6 +371,7 @@ sealed class LiveView : StudioWindow
             : graph.Selection != null ? "Right-click the graph to return to the latest readings."
             : "Last 60 seconds  ·  Select a field to compare sensors. Side watts use reported balance.";
         if (problem != "") help.Text = "You can still import and compare recordings from the home screen.";
+        else if (!stopped && !saving && graph.IsVisible && prompt != "") help.Text = prompt;
         graph.InvalidateVisual();
     }
 
