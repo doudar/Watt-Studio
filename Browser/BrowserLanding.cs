@@ -58,6 +58,8 @@ sealed partial class BrowserShell
         var intro = Label("Line up readings from up to eight sensors, check for dropouts and measure differences against a reference.", 16, Palette.Sub);
         intro.Margin = new Thickness(0, 7, 0, 24);
         contents.Children.Add(intro);
+        if (!string.IsNullOrWhiteSpace(CompatibilityNotice))
+            contents.Children.Add(BrowserNotice(CompatibilityNotice));
         var panels = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto") };
         var actions = StartPanel();
         var preview = DemoPanel(demo);
@@ -95,6 +97,47 @@ sealed partial class BrowserShell
         return root;
     }
 
+    Border BrowserNotice(string message)
+    {
+        // The landing view stays mounted while another screen is open. Dismissing
+        // the notice therefore lasts for this visit without storing a preference.
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
+        var banner = new Border
+        {
+            Name = "CompatibilityBanner", Background = Palette.Ink("FFF2E6"),
+            BorderBrush = Palette.Accent, BorderThickness = new Thickness(3, 0, 0, 0),
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(14, 9, 9, 10),
+            Margin = new Thickness(0, 0, 0, 16), Child = grid
+        };
+        var heading = Label("Browser support", 14, Palette.AccentText, FontWeight.SemiBold);
+        var text = Label(message, 14);
+        text.Margin = new Thickness(0, 3, 0, 0);
+        Grid.SetRow(text, 1);
+        var dismiss = ActionButton("Dismiss", () =>
+        {
+            banner.IsVisible = false;
+            importButton.Focus();
+        }, "Ghost");
+        dismiss.Name = "DismissCompatibility";
+        dismiss.VerticalAlignment = VerticalAlignment.Center;
+        dismiss.MinHeight = 36;
+        dismiss.Margin = new Thickness(10, 0, 0, 0);
+        Grid.SetColumn(dismiss, 1);
+        Grid.SetRowSpan(dismiss, 2);
+        grid.Children.Add(heading);
+        grid.Children.Add(text);
+        grid.Children.Add(dismiss);
+        grid.SizeChanged += (_, e) =>
+        {
+            // On a phone the button shares the heading row, leaving the full
+            // width available for the explanation below.
+            bool compact = e.NewSize.Width < 540;
+            Grid.SetRowSpan(dismiss, compact ? 1 : 2);
+            Grid.SetColumnSpan(text, compact ? 2 : 1);
+        };
+        return banner;
+    }
+
     Border StartPanel()
     {
         var body = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
@@ -106,12 +149,25 @@ sealed partial class BrowserShell
         body.Children.Add(importButton);
         body.Children.Add(new Border { Background = Palette.Grid, Height = 1, Margin = new Thickness(0, 10) });
         body.Children.Add(Label("Live sensors", 20, weight: FontWeight.SemiBold));
-        body.Children.Add(Label("Pair nearby sensors in a browser that supports Web Bluetooth. Use the desktop app for ANT+ and DirCon.", 14, Palette.Sub));
-        var record = ActionButton("Record via Bluetooth", RecordLive);
-        record.Name = "RecordLive";
+        bool available = CanRecordBluetooth;
+        body.Children.Add(Label(available
+            ? "Pair nearby sensors in a browser that supports Web Bluetooth. Use the desktop app for ANT+ and DirCon."
+            : "Web Bluetooth is unavailable here. Use the desktop app for Bluetooth, ANT+ and DirCon.", 14, Palette.Sub));
+        var record = available
+            ? ActionButton("Record via Bluetooth", RecordLive)
+            : ActionButton("How to record live", ShowRecordingHelp);
+        record.Name = available ? "RecordLive" : "RecordingHelp";
         record.MinHeight = 42;
         body.Children.Add(record);
         return Card(body);
+    }
+
+    async void ShowRecordingHelp()
+    {
+        string reason = string.IsNullOrWhiteSpace(BluetoothProblem) ? "" : BluetoothProblem + "\n\n";
+        await Dialogs.Alert(this, "How to record live", reason +
+            "Open Watt-Studio over HTTPS in desktop Chrome with Bluetooth enabled. Wake your sensor, select Record via Bluetooth, then Add sensor. Choose your device and select Record.\n\n" +
+            "For ANT+ or DirCon, download the desktop app from the top of the home screen.");
     }
 
     Border DemoPanel(Activity[] samples)

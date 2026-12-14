@@ -4,6 +4,53 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 
+function browser(navigator, extra = {}) {
+    const context = vm.createContext({
+        isSecureContext: true, navigator, addEventListener() {}, ...extra
+    });
+    vm.runInContext(readFileSync(new URL("../wwwroot/bluetooth.js", import.meta.url), "utf8"), context);
+    return context.wattBle;
+}
+
+test("only desktop Chrome skips browser advice, independent of access to Bluetooth", () => {
+    const bluetooth = {requestDevice() { assert.fail("Startup must not open the sensor picker"); }};
+    const desktop = {userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36"};
+    const chrome = {brands: [{brand:"Chromium"}, {brand:"Google Chrome"}], mobile:false, platform:"Windows"};
+    assert.equal(browser(desktop).notice(), "");
+    assert.match(browser(desktop).problem(), /Web Bluetooth/);
+    assert.equal(browser({userAgentData:chrome, bluetooth, maxTouchPoints:10}).notice(), "");
+    for (const client of [
+        {userAgent: desktop.userAgent + " Edg/140.0"},
+        {userAgent: desktop.userAgent + " OPR/122.0"},
+        {...desktop, userAgentData:{brands:[{brand:"Chromium"}, {brand:"Microsoft Edge"}]}},
+        {...desktop, brave:{}}
+    ]) {
+        const ble = browser({...client, bluetooth});
+        assert.match(ble.notice(), /desktop Chrome/);
+        assert.equal(ble.problem(), "");
+    }
+    for (const ua of ["Firefox/145.0", "Version/18.0 Safari/605.1.15", "iPhone CriOS/139.0 Mobile"]) {
+        const ble = browser({userAgent:ua});
+        assert.match(ble.notice(), /unavailable.*compare files.*Chrome/);
+        assert.match(ble.problem(), /Web Bluetooth/);
+    }
+    for (const mobile of [
+        {userAgent:"Mozilla/5.0 (Linux; Android 11) Chrome/140.0 Safari/537.36"},
+        {userAgentData:{...chrome, platform:"Android"}},
+        {userAgentData:{...chrome, mobile:true}},
+        {userAgent:"Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605", maxTouchPoints:5}
+    ]) {
+        const ble = browser({...mobile, bluetooth});
+        assert.match(ble.notice(), /switching apps/);
+        assert.equal(ble.problem(), "");
+    }
+    const other = {userAgent:"Firefox/145.0", bluetooth};
+    assert.match(browser(other, {isSecureContext:false}).problem(), /HTTPS/);
+    const blocked = browser(other, {document: {featurePolicy: {allowsFeature: () => false}}});
+    assert.match(blocked.problem(), /blocked/);
+    assert.match(blocked.notice(), /unavailable/);
+});
+
 test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async () => {
     const context = vm.createContext({
         isSecureContext: true, navigator: {}, performance, setInterval, clearInterval,

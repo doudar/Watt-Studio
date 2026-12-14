@@ -10,6 +10,9 @@ sealed partial class BrowserShell : StudioWindow
     readonly Stack<StudioWindow> pages = new();
     static readonly Brush Workspace = Palette.Ink("EDECE7");
     const string Releases = "https://github.com/doudar/Watt-Studio/releases/latest";
+    readonly string CompatibilityNotice = WebBluetooth.Notice();
+    readonly string BluetoothProblem = WebBluetooth.Problem();
+    bool CanRecordBluetooth => BluetoothProblem.Length == 0;
     bool picking;
     string sessionLabel = "";
 

@@ -16,9 +16,32 @@ globalThis.wattBle = (() => {
 
     function problem() {
         if (!globalThis.isSecureContext) return "Bluetooth requires HTTPS or localhost.";
-        if (!navigator.bluetooth?.requestDevice)
-            return "This browser has no Web Bluetooth support. Open this page in Chrome or Edge on a supported device.";
+        if (typeof navigator.bluetooth?.requestDevice !== "function")
+            return "This browser or device does not offer Web Bluetooth.";
+        const policy = globalThis.document?.permissionsPolicy ?? globalThis.document?.featurePolicy;
+        if (policy?.allowsFeature?.("bluetooth") === false)
+            return "Bluetooth access is blocked on this page. Open Watt-Studio in its own tab.";
         return "";
+    }
+
+    // Browser identity controls the advice only. Pairing depends on the
+    // actual Web Bluetooth API, and never requests permission at startup.
+    function notice() {
+        const hints = navigator.userAgentData;
+        const ua = navigator.userAgent || "";
+        const mobile = hints?.mobile || /Android|iOS/i.test(hints?.platform) ||
+            /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+            (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+        const chrome = hints?.brands?.length
+            ? hints.brands.some(entry => entry.brand === "Google Chrome")
+            : /\b(?:Headless)?Chrome\//.test(ua) && !navigator.brave &&
+              !/\b(?:Edg|Edge|OPR|Vivaldi|SamsungBrowser|Electron)\//.test(ua);
+        if (chrome && !mobile) return "";
+        if (problem())
+            return "Live Bluetooth recording is unavailable here. You can still compare files. For live sensors, use Chrome on a computer.";
+        if (mobile)
+            return "Locking the screen or switching apps can interrupt recording. Keep this tab visible or use Chrome on a computer.";
+        return "Bluetooth support varies by browser. We recommend desktop Chrome for live recording. File comparison works here.";
     }
     function send(kind, id = "", text = "", extra = {}) {
         if (kind === "data" && pending.length >= 8192) { dropped++; return; }
@@ -159,5 +182,5 @@ globalThis.wattBle = (() => {
         if (recording) { event.preventDefault(); event.returnValue = true; }
     });
     addEventListener("pagehide", reset);
-    return {problem, choose, drain, retry, remove, reset, setRecording: value => { recording = value; }};
+    return {problem, notice, choose, drain, retry, remove, reset, setRecording: value => { recording = value; }};
 })();
