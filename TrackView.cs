@@ -62,7 +62,11 @@ sealed partial class TrackView : Control
     Point Center => new(base.Bounds.Width / 2, base.Bounds.Height / 2);
     public void Show(Comparison data, int start, int stop)
     {
-        if (study == data && start == first && end == stop) return;
+        if (study == data && start == first && end == stop)
+        {
+            InvalidateVisual(); // A color change doesn't require refitting the map.
+            return;
+        }
         study = data; first = start; end = stop; Fit();
     }
     void Fit()
@@ -137,16 +141,26 @@ sealed partial class TrackView : Control
         using (dc.PushTransform(matrix))
             for (int i = lines.Length - 1; i >= 0; i--)
             {
-                var stroke = new Pen(WattStudio.Theme.Colors[i], (2.2 + i * .8) / zoom) { LineJoin = PenLineJoin.Round };
+                var color = study.Chart.ColorAt(i);
+                var stroke = new Pen(color.Stroke, (2.2 + i * .8) / zoom) { LineJoin = PenLineJoin.Round };
                 if (i == study.Reference && lines.Length > 1) stroke.DashStyle = new DashStyle(new[] { 5.0, 2.0 }, 0);
-                if (ShowMap) dc.DrawGeometry(null, new Pen(Brushes.White, stroke.Thickness + 2 / zoom) { DashStyle = stroke.DashStyle }, lines[i]);
+                if (ShowMap || color.NeedsOutline)
+                {
+                    var edge = new Pen(WattStudio.Theme.MarkerEdge(color), stroke.Thickness + 2 / zoom) { LineJoin = PenLineJoin.Round };
+                    // Avalonia measures dashes in pen widths. Keep both strokes in phase.
+                    double ratio = stroke.Thickness / edge.Thickness;
+                    if (stroke.DashStyle != null) edge.DashStyle = new DashStyle(new[] { 5 * ratio, 2 * ratio }, 0);
+                    dc.DrawGeometry(null, edge, lines[i]);
+                }
                 dc.DrawGeometry(null, stroke, lines[i]);
             }
         foreach (var (i, start, finish) in markers)
         {
             var at = Screen(finish);
-            dc.DrawRectangle(WattStudio.Theme.Colors[i], new Pen(WattStudio.Theme.Field, 2), new Rect(at.X - 6, at.Y - 6, 12, 12));
-            dc.DrawEllipse(WattStudio.Theme.Field, new Pen(WattStudio.Theme.Colors[i], 2.5), Screen(start), 4, 4);
+            var color = study.Chart.ColorAt(i);
+            dc.DrawRectangle(color.Stroke, new Pen(WattStudio.Theme.MarkerEdge(color), 2), new Rect(at.X - 6, at.Y - 6, 12, 12));
+            if (color.NeedsOutline) dc.DrawEllipse(WattStudio.Theme.Field, new Pen(color.Text, 4.5), Screen(start), 4, 4);
+            dc.DrawEllipse(color.NeedsOutline ? null : WattStudio.Theme.Field, new Pen(color.Stroke, 2.5), Screen(start), 4, 4);
         }
         double m = 80 * MetresPerPixel;
         double unit = Math.Pow(10, Math.Floor(Math.Log10(m)));
@@ -166,7 +180,10 @@ sealed partial class TrackView : Control
         double x0 = cursor.X + 300 > base.Bounds.Width ? cursor.X - 277 : cursor.X + 16;
         double y0 = Math.Max(5, Math.Min(base.Bounds.Height - 42 - markers.Count * 19, cursor.Y - 20));
         foreach (var point in fixes.Where(f => f.time == hit.time))
-            dc.DrawEllipse(WattStudio.Theme.Colors[point.source], new Pen(WattStudio.Theme.Field, 2), Screen(point.at), 6, 6);
+        {
+            var color = study.Chart.ColorAt(point.source);
+            dc.DrawEllipse(color.Stroke, new Pen(WattStudio.Theme.MarkerEdge(color), 2), Screen(point.at), 6, 6);
+        }
         dc.DrawRectangle(WattStudio.Theme.Panel, pen, new Rect(x0, y0, 265, 35 + markers.Count * 19), 6, 6);
         Text(dc, study.Tick(hit.time) + "    ·    Distance from reference", x0 + 11, y0 + 7, WattStudio.Theme.Sub);
         for (int row = 0; row < markers.Count; row++)
@@ -174,7 +191,7 @@ sealed partial class TrackView : Control
             int i = markers[row].source;
             double dist = study.Chart.Rows[hit.time][i];
             double y = y0 + 28 + row * 19;
-            Text(dc, study.Labels[i], x0 + 11, y, WattStudio.Theme.SeriesText[i], 161);
+            Text(dc, study.Labels[i], x0 + 11, y, study.Chart.ColorAt(i).Text, 161);
             Text(dc, double.IsNaN(dist) ? "—" : $"{dist:0.0} m", x0 + 178, y, WattStudio.Theme.Text);
         }
     }

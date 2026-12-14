@@ -122,11 +122,12 @@ partial class MainWindow
     void AddReadings(StackPanel box, int i)
     {
         var readings = new Dictionary<Metric, TextBlock>();
+        var color = session.ColorAt(i).Text;
         foreach (var m in fields.Where(m => Shown(i, m)).OrderBy(m => m != selected))
         {
             bool primary = readings.Count == 0;
             var line = new DockPanel { Margin = new Thickness(0, primary ? 3 : 0, 0, 1) };
-            var value = Label("—", primary ? 21 : 14, SeriesText[i], FontWeight.SemiBold);
+            var value = Label("—", primary ? 21 : 14, color, FontWeight.SemiBold);
             value.FontFamily = Mono; readings.Add(m, value);
             DockPanel.SetDock(value, Dock.Right); line.Children.Add(value);
             var title = Label(Caption(m), 12, Sub); ToolTip.SetTip(title, Caption(m)); title.Margin = new Thickness(0, 0, 4, 0);
@@ -173,12 +174,13 @@ partial class MainWindow
             }
             var meter = meters[i];
             var latest = meter.Latest;
+            var color = session.ColorAt(i).Text;
             foreach (var (m, label) in readings)
             {
                 if (!latest.TryGetValue(m, out var reading)) { label.Text = "—"; continue; }
                 bool stale = !reading.Fresh;
                 label.Text = stale && m != TelemetryMetrics.Battery ? "—" : ValueText(m, reading.Value) + (stale ? " *" : "");
-                label.Foreground = stale ? Warning : SeriesText[i];
+                label.Foreground = stale ? Warning : color;
                 ToolTip.SetTip(label, $"{Caption(m)} · Last {ValueText(m, reading.Value)} · {reading.Age:0.0} s ago");
             }
             state.Text = demo ? "Simulated" : meter.Source.Kind + "   ·   " +

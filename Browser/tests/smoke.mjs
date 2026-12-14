@@ -54,6 +54,18 @@ try {
     assert.equal(await page.locator("#load-error").isVisible(), false, await page.locator("#reason").textContent());
     await page.locator(".avalonia-splash").waitFor({state:"hidden"});
     await click(848, 622); // Explore demo
+    // Pick a preset, verify its local override and restore the default.
+    // Local file storage can be blocked, so only check persistence on HTTP(S).
+    if (!offline) {
+        const colors = () => page.evaluate(() => Object.values(JSON.parse(wattFiles.loadColors() || "{}")));
+        await click(41, 241); // Pedals color
+        await click(767, 335); // Green
+        await click(769, 559); // Apply
+        assert.deepEqual(await colors(), ["13834F"]);
+        await click(41, 241);
+        await click(508, 559); // Default
+        assert.deepEqual(await colors(), []);
+    }
     const demo = await exportCsv();
     assert.equal(demo.length, 722);
     assert.match(demo[0], /Pedals Power.*Trainer Power.*Crank Power/);

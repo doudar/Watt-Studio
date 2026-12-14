@@ -3,11 +3,10 @@ namespace WattStudio;
 static class Theme
 {
     public static SolidColorBrush Ink(string hex) => new(Color.Parse("#" + hex));
-    public static readonly Brush[] Colors = new[] { "F55004", "386274", "147446", "8551AA", "AC2556", "A97605", "255CC3", "242421" }.Select(Ink).Cast<Brush>().ToArray();
     public static readonly Brush Text = Ink("1A1A18"), Sub = Ink("595953"), Faint = Ink("64645E"),
         Grid = Ink("C9C8C2"), Stripe = Ink("E3E2DD"), Panel = Ink("F8F7F4"), Field = Ink("FFFFFF"),
         Accent = Ink("FF5405"), AccentText = Ink("A93600"), Mint = AccentText, Success = Ink("146641"), Warning = Ink("974300");
-    public static readonly Brush[] SeriesText = [AccentText, Colors[1], Success, Colors[3], Colors[4], Ink("855900"), Colors[6], Colors[7]];
+    public static Brush MarkerEdge(SensorColor color) => color.NeedsOutline ? color.Text : Field;
     public static readonly FontFamily Mono = new(OperatingSystem.IsWindows() ? "Consolas" : OperatingSystem.IsMacOS() ? "Menlo" : "DejaVu Sans Mono");
     public static string Time(int s) => s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : $"{s / 60:00}:{s % 60:00}";
 }
@@ -156,6 +155,8 @@ class Plot : Control
         {
             if (!Shown(i) || Difference && i == Reference) continue;
             var series = values[i];
+            var color = Data.ColorAt(i);
+            var outline = color.NeedsOutline ? new Pen(color.Text, 1) : null;
             var g = new StreamGeometry();
             using (var ctx = g.Open())
             {
@@ -173,22 +174,26 @@ class Plot : Control
                     {
                         ctx.BeginFigure(p, false);
                         if (k == series.Length - 1 || double.IsNaN(series[k + 1]))
-                            dc.DrawEllipse(WattStudio.Theme.Colors[i], null, p, 2.3, 2.3);
+                            dc.DrawEllipse(color.Stroke, outline, p, 2.3, 2.3);
                     }
                     else ctx.LineTo(p);
                     open = true;
                 }
                 if (open) ctx.EndFigure(false);
             }
-            dc.DrawGeometry(null, new Pen(WattStudio.Theme.Colors[i], 1.75) { LineJoin = PenLineJoin.Round }, g);
+            if (color.NeedsOutline)
+                dc.DrawGeometry(null, new Pen(color.Text, 3.75) { LineJoin = PenLineJoin.Round }, g);
+            dc.DrawGeometry(null, new Pen(color.Stroke, 1.75) { LineJoin = PenLineJoin.Round }, g);
         }
+        void Marker(SensorColor color, double x, double value) =>
+            dc.DrawEllipse(color.Stroke, new Pen(WattStudio.Theme.MarkerEdge(color), 1.5), new(x, Y(value)), 4, 4);
         if (LinkedTime is int t && t >= first && t < end)
         {
             double linkedX = X(t);
             dc.DrawLine(new Pen(WattStudio.Theme.Text, 1), new(linkedX, Y1), new(linkedX, Y2));
             for (int i = 0; i < values.Length; i++)
                 if (Shown(i) && (!Difference || i != Reference) && double.IsFinite(values[i][t - first]))
-                    dc.DrawEllipse(WattStudio.Theme.Colors[i], new Pen(WattStudio.Theme.Field, 1.5), new(linkedX, Y(values[i][t - first])), 4, 4);
+                    Marker(Data.ColorAt(i), linkedX, values[i][t - first]);
         }
         if (pointer is not Point m || end == first || m.X < X1 - 5 || m.X > X2 + 5 || m.Y > Y2 + 5) return;
         int pick = At(m.X);
@@ -208,8 +213,9 @@ class Plot : Control
         {
             if (!Shown(i)) continue;
             double value = values[i][pick - first];
-            if (!double.IsNaN(value)) dc.DrawEllipse(WattStudio.Theme.Colors[i], new Pen(WattStudio.Theme.Field, 1.5), new(px, Y(value)), 4, 4);
-            Label(dc, Data.Names[i], left + 12, top + 35 + row * 19, WattStudio.Theme.SeriesText[i], 0, 119);
+            var color = Data.ColorAt(i);
+            if (!double.IsNaN(value)) Marker(color, px, value);
+            Label(dc, Data.Names[i], left + 12, top + 35 + row * 19, color.Text, 0, 119);
             Label(dc, double.IsNaN(value) ? "—" : value.ToString(Difference ? "+0.0##;-0.0##;0" : "0.###") + " " + Unit, left + 228, top + 35 + row * 19, WattStudio.Theme.Text, 1, 94);
             row++;
         }

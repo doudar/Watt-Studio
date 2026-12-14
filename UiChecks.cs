@@ -1,3 +1,5 @@
+using Avalonia.VisualTree;
+
 namespace WattStudio;
 
 partial class MainWindow
@@ -26,10 +28,53 @@ partial class MainWindow
             "welcome screen includes at most one earlier ride shortcut");
     }
 
+    void CheckSensorColors()
+    {
+        Verify(Enumerable.Range(0, n).Select(i => session.ColorAt(i).Hex)
+            .SequenceEqual(["E12535", "165DE2", "F5C400"]), "default sensor order");
+        var yellow = session.ColorAt(2);
+        Verify(yellow.NeedsOutline && yellow.Text.Color != yellow.Stroke.Color, "readable yellow labels and trace");
+        Verify(SensorColor.Parse("#ABC") == null && SensorColor.Parse("#12345G") == null
+            && SensorColor.Parse("FF123456") == null, "reject malformed and alpha colors");
+        var cadence = session.For(Metric.Cadence);
+        session.SetColor(0, "#12ab34");
+        try
+        {
+            Rebuild();
+            var color = session.ColorAt(0);
+            Verify(color.Hex == "12AB34" && color.Stroke.Color == Color.Parse("#12AB34"), "normalized sensor color");
+            Verify(cadence.ColorAt(0).Hex == color.Hex && Graph.Data.ColorAt(0).Hex == color.Hex
+                && extraPlots.All(p => p.Data.ColorAt(0).Hex == color.Hex), "color shared by existing field charts");
+            var buttons = Cards.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "SensorColorButton").ToArray();
+            Verify(buttons.Length == n && buttons[0].Content is Border { Background: ISolidColorBrush chip }
+                && chip.Color == color.Stroke.Color, "one color swatch per sensor with exact stroke");
+            Verify(cells[0][0].Foreground is ISolidColorBrush text && text.Color == color.Text.Color,
+                "reference table uses readable sensor text");
+            Verify(new Ride([.. session.Names], session.Start).ColorAt(0).Hex == color.Hex, "same sensor restores its override");
+            var reordered = new Ride([session.Names[2], session.Names[0]], session.Start);
+            reordered.InheritColors(session);
+            Verify(reordered.ColorAt(0).Hex == yellow.Hex && reordered.ColorAt(1).Hex == color.Hex
+                && reordered.For(Metric.Cadence).ColorAt(0).Hex == yellow.Hex,
+                "default and custom colors stay with retained sensors after reorder and removal");
+            session.SetColor(0, "FFFFFF");
+            var white = session.ColorAt(0);
+            Verify(white.NeedsOutline && white.Stroke.Color == Color.Parse("#FFFFFF")
+                && white.Text.Color is { R: < 118, G: < 118, B: < 118 }, "white trace keeps an outline and dark labels");
+        }
+        finally
+        {
+            session.SetColor(0, null);
+            Rebuild();
+        }
+        Verify(cadence.ColorAt(0).Hex == "E12535" && new Ride([.. session.Names], session.Start).ColorAt(0).Hex == "E12535"
+            && session.ColorAt(1).Hex == "165DE2", "reset restores default across fields without changing peers");
+    }
+
     void CheckUi()
     {
         Verify(fields.Contains(Metric.Power) && fields.Contains(Metric.Cadence) && fields.Contains(Metric.Heart), "starter charts");
         Verify(extraPlots.Count == fields.Length - 1, "all visible live fields charted");
+        CheckSensorColors();
         var picker = new FieldPicker(this, visibility, session.Metrics, null);
         Render(picker, "fields", 594, 622);
         Render(new FieldPicker(this, visibility, session.Metrics.Where(m => session.Has(0, m)), session.Names[0]), "overrides", 594, 622);

@@ -177,10 +177,26 @@ sealed partial class BrowserShell
         heading.Children.Add(Label("Demo ride", 20, weight: FontWeight.SemiBold));
         heading.Children.Add(Label("12 minutes of simulated intervals on three sensors", 14, Palette.Sub));
         var legend = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+        var data = Comparison.Build(samples, Metric.Power, Alignment.Elapsed, 0);
+        var graph = new Plot { Data = data.Chart, Smoothing = 3, MinHeight = 195 };
         for (int i = 0; i < samples.Length; i++)
         {
             var key = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 15, 3) };
-            key.Children.Add(new Border { Background = Palette.Colors[i], Width = 14, Height = 3, VerticalAlignment = VerticalAlignment.Center });
+            var line = new Border { Width = 14, Height = 5, VerticalAlignment = VerticalAlignment.Center };
+            int index = i;
+            void Paint()
+            {
+                var color = data.Chart.ColorAt(index);
+                line.Background = color.Stroke;
+                line.BorderThickness = new Thickness(color.NeedsOutline ? 1 : 0);
+                line.BorderBrush = color.Text;
+            }
+            Paint();
+            SensorPreferences.Watch(line, name =>
+            {
+                if (name == samples[index].Name) { Paint(); graph.InvalidateVisual(); }
+            });
+            key.Children.Add(line);
             key.Children.Add(Label(samples[i].Name, 13, Palette.Sub));
             legend.Children.Add(key);
         }
@@ -191,8 +207,6 @@ sealed partial class BrowserShell
         explore.MinHeight = 40;
         explore.Margin = new Thickness(0, 10, 0, 0);
         DockPanel.SetDock(explore, Dock.Bottom); preview.Children.Add(explore);
-        var data = Comparison.Build(samples, Metric.Power, Alignment.Elapsed, 0);
-        var graph = new Plot { Data = data.Chart, Smoothing = 3, MinHeight = 195 };
         // The preview supports the same interval and reset gestures as Compare.
         ToolTip.SetTip(explore, "Open the simulated recordings for detailed comparison");
         preview.Children.Add(graph);

@@ -148,12 +148,13 @@ sealed partial class TrackView
         }
         tileStatus = failed ? "Map unavailable in places · tracks remain visible" : fetching.Count > 0 ? "Loading map…" : "";
     }
+    static readonly Brush creditInk = WattStudio.Theme.Ink("386274");
     Rect Credit => new(Math.Max(0, Bounds.Width - 205), Math.Max(0, Bounds.Height - 24), 205, 24);
     void Attribution(DrawingContext dc)
     {
         if (!ShowMap) return;
         dc.DrawRectangle(WattStudio.Theme.Panel, null, Credit);
-        Text(dc, "© OpenStreetMap contributors", Credit.X + 9, Credit.Y + 4, WattStudio.Theme.Colors[1]);
+        Text(dc, "© OpenStreetMap contributors", Credit.X + 9, Credit.Y + 4, creditInk);
         if (tileStatus != "")
         {
             dc.DrawRectangle(WattStudio.Theme.Panel, null, new Rect(5, 5, 286, 24));

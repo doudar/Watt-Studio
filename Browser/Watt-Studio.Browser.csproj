@@ -31,6 +31,7 @@
     <Compile Include="../ActivityImport.cs;../Ride.cs;../SessionFields.cs;../Telemetry.cs;../Recorder.cs;../GattDecoder.cs" />
     <Compile Include="../Analysis.cs;../Comparison.cs;../SignalMatch.cs;../TestReport.cs;../FieldPicker.cs;../FieldVisibility.cs" />
     <Compile Include="../CompareWindow.axaml.cs;../AnalysisWindow.axaml.cs" />
+    <Compile Include="../SensorColors.cs;../SensorColorPicker.cs" />
     <AvaloniaResource Include="../Brand.png" Link="Brand.png" />
     <AvaloniaXaml Include="../App.axaml;../CompareWindow.axaml;../AnalysisWindow.axaml" Link="%(Filename)%(Extension)" />
     <Content Include="../Brand.png" Link="wwwroot/Brand.png" CopyToOutputDirectory="PreserveNewest" />

@@ -28,6 +28,7 @@ public partial class CompareWindow : StudioWindow
     {
         InitializeComponent();
         Graph.Changed = Refresh;
+        SensorPreferences.Watch(this, name => { if (Graph.Data.Names.Contains(name)) RefreshSources(); });
 #if !BROWSER
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -111,6 +112,9 @@ public partial class CompareWindow : StudioWindow
         await Task.Delay(16);
         return compute();
     }
+    Ride? initialColors;
+    internal void InheritColors(Ride ride) => initialColors = ride;
+
     internal void AddActivities(IEnumerable<Activity> activities)
     {
         var additions = activities.ToArray();
@@ -191,9 +195,15 @@ public partial class CompareWindow : StudioWindow
         Graph.VisibleSeries = data?.Fields.Select(f => f != null).ToArray();
         if (data?.Fields.Count(f => f != null) < 2) Graph.Difference = false;
         Graph.Study = data;
+        data?.Chart.InheritColors(initialColors ?? Graph.Data);
+        initialColors = null;
         Graph.Data = data?.Chart ?? new Ride([], DateTimeOffset.Now);
         Graph.Reference = reference;
         if (Graph.Selection?.end > Graph.Data.Rows.Count) Graph.Selection = null;
+        RefreshSources();
+    }
+    void RefreshSources()
+    {
         Sources.Children.Clear();
         for (int i = 0; i < sources.Count; i++) Card(i);
         Refresh();
@@ -234,7 +244,10 @@ public partial class CompareWindow : StudioWindow
         ToolTip.SetTip(duplicate, "Duplicate activity to compare two fields in this file");
         duplicate.IsEnabled = sources.Count < 8;
         DockPanel.SetDock(duplicate, Dock.Right); row.Children.Add(duplicate);
-        var name = Label(a.Name, Palette.SeriesText[i], 14); name.MaxWidth = 146; name.FontWeight = FontWeight.SemiBold;
+        var swatch = SensorColorPicker.Button(this, a.Name, () => Graph.Data.ColorAt(i), hex => Graph.Data.SetColor(i, hex));
+        swatch.Margin = new Thickness(0, 0, 6, 0);
+        row.Children.Add(swatch);
+        var name = Label(a.Name, Graph.Data.ColorAt(i).Text, 14); name.MaxWidth = 124; name.FontWeight = FontWeight.SemiBold;
         var radio = new RadioButton
         {
             GroupName = "Source",
@@ -449,7 +462,7 @@ public partial class CompareWindow : StudioWindow
         for (int c = 0; c < values.Length; c++)
         {
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(c == 0 ? 2.5 : 1, GridUnitType.Star) });
-            var cell = Label(values[c], index < 0 ? Sub : c == 0 ? Palette.SeriesText[index] : Text, index < 0 ? 12 : 13);
+            var cell = Label(values[c], index < 0 ? Sub : c == 0 ? Graph.Data.ColorAt(index).Text : Text, index < 0 ? 12 : 13);
             if (c != 0 && index >= 0) cell.FontFamily = Palette.Mono;
             cell.TextAlignment = c == 0 ? TextAlignment.Left : TextAlignment.Right; ToolTip.SetTip(cell, values[c]);
             Avalonia.Controls.Grid.SetColumn(cell, c); row.Children.Add(cell);

@@ -134,6 +134,7 @@ sealed class LiveView : StudioWindow
             try
             {
                 var comparison = new CompareWindow();
+                comparison.InheritColors(recorder.Data);
                 comparison.AddActivities(recorder.Data.Activities());
                 await comparison.ShowDialog(this);
             }
@@ -181,11 +182,17 @@ sealed class LiveView : StudioWindow
     void AddCard(Sensor s)
     {
         ToolTip.SetTip(s.Name, s.Meter.Source.Name);
+        var swatch = SensorColorPicker.Button(this, s.Meter.Source.Name,
+            () => recorder.Data.ColorAt(sensors.IndexOf(s)), hex => recorder.Data.SetColor(sensors.IndexOf(s), hex));
+        swatch.Margin = new Thickness(0, 0, 8, 0);
+        s.Name.VerticalAlignment = VerticalAlignment.Center;
+        s.Name.TextTrimming = TextTrimming.CharacterEllipsis;
+        var title = new DockPanel { Children = { swatch, s.Name } };
         var actions = Line();
         actions.Children.Add(s.Fields);
         actions.Children.Add(s.Retry);
         actions.Children.Add(s.Remove);
-        cards.Children.Add(Card(new StackPanel { Spacing = 5, Children = { s.Name, s.Status, s.Values, actions } }));
+        cards.Children.Add(Card(new StackPanel { Spacing = 5, Children = { title, s.Status, s.Values, actions } }));
     }
     void Attach(string id, string name)
     {
@@ -218,8 +225,8 @@ sealed class LiveView : StudioWindow
         };
         sensor.Fields.Click += (_, _) => EditFields(sensor);
         sensors.Add(sensor);
-        AddCard(sensor);
         BeginPreview();
+        AddCard(sensor);
     }
     void Drain()
     {
@@ -340,7 +347,7 @@ sealed class LiveView : StudioWindow
             var s = sensors[i];
             var meter = s.Meter;
             var latest = meter.Latest;
-            s.Name.Foreground = Palette.SeriesText[i];
+            s.Name.Foreground = recorder.Data.ColorAt(i).Text;
             s.Fields.IsEnabled = latest.Count > 0;
             s.Remove.IsVisible = !saving && !stopped;
             s.Retry.IsVisible = s.Lost && !stopped;

@@ -7,12 +7,14 @@ sealed class PairPlot : Control
     readonly List<Point> dots = [];
     bool agreement;
     SensorAnalysis? analysis;
+    Ride? chart;
     double xMin, xMax, yMin, yMax;
 
     public void Set(Comparison data, int first, int end, SensorAnalysis sensor, bool agreementView)
     {
         dots.Clear();
         analysis = sensor;
+        chart = data.Chart;
         agreement = agreementView;
         xMin = yMin = double.PositiveInfinity;
         xMax = yMax = double.NegativeInfinity;
@@ -49,7 +51,7 @@ sealed class PairPlot : Control
     {
         const int left = 84, top = 16;
         double w = Bounds.Width - left - 44, h = Bounds.Height - top - 32;
-        if (analysis == null || h < 40 || w < 80 || dots.Count == 0) return;
+        if (analysis == null || chart == null || h < 40 || w < 80 || dots.Count == 0) return;
         double X(double value) => left + (value - xMin) * w / (xMax - xMin);
         double Y(double value) => top + (yMax - value) * h / (yMax - yMin);
         var typeface = new Typeface(Palette.Mono);
@@ -84,11 +86,13 @@ sealed class PairPlot : Control
         // Collapse coincident display pixels only. Axis bounds and summary
         // statistics include every pair, even on multi-day recordings.
         var pixels = new HashSet<(int, int)>();
-        using var opacity = dc.PushOpacity(.65);
+        var color = chart.ColorAt(analysis.Source);
+        var outline = color.NeedsOutline ? new Pen(color.Text, 1) : null;
+        using var opacity = dc.PushOpacity(color.NeedsOutline ? .85 : .65);
         foreach (var dot in dots)
         {
             var p = new Point(X(dot.X), Y(dot.Y));
-            if (pixels.Add(((int)p.X, (int)p.Y))) dc.DrawEllipse(Palette.Colors[analysis.Source], null, p, 2.5, 2.5);
+            if (pixels.Add(((int)p.X, (int)p.Y))) dc.DrawEllipse(color.Stroke, outline, p, 2.5, 2.5);
         }
     }
 }

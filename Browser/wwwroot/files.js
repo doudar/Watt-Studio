@@ -56,5 +56,13 @@ globalThis.wattFiles = (() => {
     function openUrl(url) {
         if (new URL(url).protocol === "https:") window.open(url, "_blank", "noopener,noreferrer");
     }
-    return { pick, listen, read, release: id => files.delete(id), download, openUrl };
+    // Blocked site storage should never prevent opening the app or editing colors.
+    const colorKey = "watt-studio.sensor-colors.v1";
+    function loadColors() {
+        try { return localStorage.getItem(colorKey) ?? ""; } catch { return ""; }
+    }
+    function saveColors(json) {
+        try { localStorage.setItem(colorKey, json); } catch { /* Keep this session's colors. */ }
+    }
+    return { pick, listen, read, release: id => files.delete(id), download, openUrl, loadColors, saveColors };
 })();

@@ -96,6 +96,12 @@ Choose **Open earlier ride** on the welcome screen to browse recordings from pre
 4. Check that the meters are live and click **Record**. This starts a fresh timeline for all meters. **Stop & save** ends recording and opens review. **New ride** returns to live preview.
 5. Click **Open CSV** to revisit a session. **Try a demo ride** from the welcome screen creates a three-meter simulation. Demo recordings are marked separately.
 
+## Sensor colors
+
+Click the color square beside a sensor or activity in live preview, ride review or comparison. Choose one of eight presets or enter a custom hex color such as `#008866`, then select **Apply**. **Default** restores that source’s original color. The first three defaults are red, blue and yellow. Light traces have a darker outline and matching dark labels.
+
+The same color follows each source across fields, charts and GPS tracks. Watt-Studio remembers custom colors by source name on this computer or in this browser. Use distinct names to keep devices separate. If local storage is unavailable, choices last for the current session. Colors are display settings and do not change recorded or exported data.
+
 ## Receivers
 
 On macOS and Linux the system selects the Bluetooth adapter. The app bundles a sensor helper for CoreBluetooth or BlueZ and local network discovery. You do not need a separate Python installation.

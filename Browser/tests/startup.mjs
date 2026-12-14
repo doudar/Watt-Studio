@@ -24,11 +24,19 @@ try {
     await page.goto(site.url);
     await failure.waitFor({timeout: 15000});
     await page.unrouteAll();
+    // Private browsing and storage policies must not break the demo or picker.
+    await page.addInitScript(() => Object.defineProperty(window, "localStorage", {
+        get() { throw new DOMException("Storage blocked", "SecurityError"); }
+    }));
     await page.getByRole("button", {name: "Try again"}).click();
     await page.waitForSelector('html[data-studio="ready"]');
     await page.locator(".avalonia-splash").waitFor({state: "hidden"});
     assert.equal(await failure.isVisible(), false);
     assert.ok(await page.locator("progress").evaluate(bar => bar.max > 1));
+    assert.equal(await page.evaluate(() => {
+        wattFiles.saveColors("{}");
+        return wattFiles.loadColors();
+    }), "");
 
     const stalled = await browser.newPage();
     await stalled.clock.install();

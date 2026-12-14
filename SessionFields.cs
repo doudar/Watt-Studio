@@ -30,7 +30,7 @@ sealed partial class Ride
         if (m == Metric.Power) return this;
         if (!charts.TryGetValue(m, out var chart))
         {
-            charts[m] = chart = new(Names, Start);
+            charts[m] = chart = new(Names, Start) { colors = Colors };
             while (chart.Rows.Count < Rows.Count) chart.Rows.Add(Missing(Names.Length));
         }
         return chart;

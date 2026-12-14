@@ -5,6 +5,7 @@ namespace WattStudio;
 
 partial class MainWindow : Window
 {
+    static readonly Brush RecordingInk = Ink("AC2556"), DemoInk = Ink("386274");
     readonly List<Meter> meters = [];
     readonly Recorder recorder = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
@@ -45,6 +46,7 @@ partial class MainWindow : Window
         foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
         EarlierRideSlot.Content = EarlierRideLink(earlier, BrowseRides);
         Graph.Changed = Refresh;
+        SensorPreferences.Watch(this, name => { if (session.Names.Contains(name)) Rebuild(); });
         timer.Tick += (_, _) => Tick();
         Closing += (_, _) =>
         {
@@ -87,6 +89,7 @@ partial class MainWindow : Window
         if (paths.Length == 0) return;
         if (compare != null) { compare.Activate(); _ = compare.Import(paths); return; }
         compare = new CompareWindow();
+        if (review && file != null && paths.Contains(file)) compare.InheritColors(session);
         compare.Closed += (_, _) => compare = null;
         compare.Show(this);
         _ = compare.Import(paths);
@@ -278,9 +281,9 @@ partial class MainWindow : Window
     {
         var box = new StackPanel();
         var line = new DockPanel();
-        var dot = Label("●", 14, WattStudio.Theme.Colors[i]);
-        dot.Margin = new Thickness(0, 0, 9, 0);
-        line.Children.Add(dot);
+        var swatch = SensorColorPicker.Button(this, session.Names[i], () => session.ColorAt(i), hex => session.SetColor(i, hex));
+        swatch.Margin = new Thickness(0, 0, 8, 0);
+        line.Children.Add(swatch);
         var remove = new Button
         {
             Content = "×",
@@ -298,7 +301,7 @@ partial class MainWindow : Window
             ResetLive();
         };
         DockPanel.SetDock(remove, Dock.Right); line.Children.Add(remove);
-        var name = Label(Short(Graph.Data.Names[i]), 15, Text, FontWeight.SemiBold);
+        var name = Label(Short(Graph.Data.Names[i]), 15, session.ColorAt(i).Text, FontWeight.SemiBold);
         ToolTip.SetTip(name, Graph.Data.Names[i]);
         line.Children.Add(name);
         box.Children.Add(line);
@@ -324,7 +327,7 @@ partial class MainWindow : Window
             if (!header && c == 0)
             {
                 t.Text = Graph.Data.Names.Count(x => Short(x) == Short(Graph.Data.Names[i])) > 1 ? Graph.Data.Names[i] : Short(Graph.Data.Names[i]);
-                t.Foreground = WattStudio.Theme.SeriesText[i];
+                t.Foreground = session.ColorAt(i).Text;
                 ToolTip.SetTip(t, Graph.Data.Names[i]);
                 var radio = new RadioButton
                 {
@@ -357,11 +360,11 @@ partial class MainWindow : Window
         LeaveButton.Content = "Exit demo";
         Mode.Text = Recording ? (demo ? "DEMO REC" : "REC") : review ? "REVIEW" : demo ? "DEMO" : n == 0 ? "READY" : "LIVE";
         if (review && Graph.Data.Names.Any(x => x.EndsWith(" [Demo]"))) Mode.Text = "DEMO REVIEW";
-        Mode.Foreground = Recording ? WattStudio.Theme.Colors[4] : demo && !opened ? WattStudio.Theme.Colors[1] : Sub;
+        Mode.Foreground = Recording ? RecordingInk : demo && !opened ? DemoInk : Sub;
         RecordButton.Content = Recording ? "■   Stop & save" : review ? (opened ? (meters.Count == 0 ? "Close ride" : "Back to live") : "New ride") : "●   Record";
-        RecordButton.Background = Recording ? WattStudio.Theme.Colors[4] : Accent;
+        RecordButton.Background = Recording ? RecordingInk : Accent;
         RecordButton.Foreground = Recording ? Field : Text;
-        RecordButton.BorderBrush = Recording ? WattStudio.Theme.Colors[4] : Accent;
+        RecordButton.BorderBrush = Recording ? RecordingInk : Accent;
         Notice.Text = review ? file != null ? (opened ? "Opened  " : "Saved  ") + Path.GetFileName(file) : "Use Export CSV to keep your data."
             : Recording ? "Saving to Recordings as you ride." : demo ? "Simulated data. Record starts a new demo from zero." : "Record starts all sensors together and saves automatically.";
         ToolTip.SetTip(Notice, file);

@@ -28,6 +28,7 @@ sealed class Recorder : IDisposable
             if (meters.Count(other => other.Source.Label == names[i]) > 1)
                 names[i] = $"{meters[i].Source.Name} · {meters[i].Source.Key} [{meters[i].Source.Kind}]";
         var ride = new Ride(names, start);
+        ride.InheritColors(Data);
         string? file = null;
         if (folder != null)
         {
