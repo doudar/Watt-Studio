@@ -6,7 +6,19 @@
 2. Open **Fields** on the dashboard to choose channels globally. Each sensor card has its own **Fields** control. **Auto** follows the global choice. **Show** and **Hide** override it for that sensor. Search by name or unit. **All auto** removes overrides for matching fields. Save the configuration as a named preset to repeat the test. Live and imported fields have separate display settings.
 3. Choose a primary field and reference. Each additional graph has its own units. Move the pointer or drag an interval on any graph to line up the others. Use **Details** for live channel age, peak gap, sample rate, device details and the latest received bytes.
 4. Press **Record**, perform the test and choose **Stop & save**. Hidden fields still record. Choose **Analyze recording** for detailed comparisons or **Compare files** to combine recordings with FIT and GPX files.
-5. Check clock alignment and the reference before interpreting errors. Select **Analysis**, set limits appropriate for the test and inspect any flagged intervals. Save the event table or print the HTML report. A pass rate describes the selected data and thresholds. It cannot establish the accuracy of the reference meter.
+5. Check clock alignment and the reference before interpreting errors. Select **Analysis**, set limits appropriate for the test and inspect any flagged intervals. Save the PDF or HTML report and export the event table if needed. A pass rate describes the selected data and thresholds. It cannot establish the accuracy of the reference meter.
+
+## Comparison reports
+
+Choose **Save PDF report** or **Save HTML report** in **Analysis**. Saving applies edited thresholds and includes the text from **Test notes**. Each file covers one selected metric, the visible sources and the selected range. Use **Reset range** to include the full test. Both formats work offline.
+
+- **Aligned readings** overlays the original comparison values after offsets. A blank segment indicates missing readings. The graphs use unsmoothed data even when the on-screen chart is smoothed. Long traces retain the endpoints and minimum and maximum of each display interval.
+- **Difference from reference** shows the sensor reading minus the reference. Positive values mean the sensor reads high. The shaded band follows the greater of your absolute tolerance and the percentage of the reference magnitude. Orange marks above the graph locate flagged events, including gaps, spikes and unexpected zeros.
+- **Sensor vs reference** plots pairs against a line of equality. **Bland-Altman** plots the difference against each pair's mean. The solid line marks the mean difference and the dashed lines mark the 95% limits of agreement when there are at least two pairs. Points that occupy the same drawing location can overlap. Every valid pair counts in the statistics.
+- **Power profile** covers timed readings in watts. Peak windows require uninterrupted readings. In point-order comparisons the app cannot infer durations, work or time in zones.
+- **GPS separation** compares distances between matched positions. Path length differences use common endpoints. The reports omit coordinates and map tiles.
+
+Reports show up to 100 events in time order. Use **Events CSV** to save every flagged interval. Review sensor names, timestamps, test notes and health data before sharing reports.
 
 ## Ten rounds of prioritization
 

@@ -6,7 +6,8 @@
   <Border DockPanel.Dock="Top" Background="{StaticResource Aluminium}" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="18,11">
    <DockPanel>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-     <Button x:Name="AnalysisButton" Click="AnalysisClick" Content="Analysis" Margin="0,0,5,0"/>
+     <Button x:Name="AnalysisButton" Click="AnalysisClick" Content="Analysis" Margin="0,0,5,0"
+             ToolTip.Tip="Inspect sensor agreement and save a PDF or HTML report for the selected interval"/>
      <Button x:Name="DetailsButton" Classes="Ghost" Click="DetailsClick" Content="Field details" Margin="0,0,10,0"/>
      <Button x:Name="ExportButton" Click="ExportClick" Content="Export selection" Margin="0,0,10,0"/>
      <Button x:Name="AddButton" Click="AddClick" Content="+  Add files" Classes="Primary"/>

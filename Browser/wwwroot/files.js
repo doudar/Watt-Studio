@@ -44,7 +44,8 @@ globalThis.wattFiles = (() => {
         return { bytes: new Uint8Array(bytes) };
     }
     function download(name, bytes) {
-        const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
+        const type = name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".html") ? "text/html;charset=utf-8" : "application/octet-stream";
+        const url = URL.createObjectURL(new Blob([bytes], {type}));
         const link = document.createElement("a");
         link.href = url;
         link.download = name;

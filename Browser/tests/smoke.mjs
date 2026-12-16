@@ -34,6 +34,11 @@ async function exportCsv() {
     assert.match(download.suggestedFilename(), /comparison\.csv$/);
     return (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
 }
+async function reportDownload(x, name) {
+    const [file] = await Promise.all([page.waitForEvent("download", {timeout: 20000}), click(x, 80)]);
+    assert.equal(file.suggestedFilename(), "Watt-Studio " + name);
+    return readFile(await file.path());
+}
 try {
     const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
     if (!offline) {
@@ -70,6 +75,26 @@ try {
     assert.equal(demo.length, 722);
     assert.match(demo[0], /Pedals Power.*Trainer Power.*Crank Power/);
 
+    await click(850, 70); // Analysis
+    const pdf = (await reportDownload(1188, "report.pdf")).toString("latin1");
+    assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
+    assert.ok((pdf.match(/\/Type\s*\/Page\b/g) || []).length >= 5, "Expected summary, two sensor pages, power and test details");
+    const html = (await reportDownload(1030, "report.html")).toString("utf8");
+    assert.match(html, /Difference from reference/);
+    assert.match(html, /Bland-Altman/);
+    assert.match(html, /Best sustained power/);
+    const charts = [...html.matchAll(/src="data:image\/svg\+xml;base64,([^"]+)"/g)];
+    assert.ok(charts.length >= 7);
+    for (const chart of charts) {
+        const svg = Buffer.from(chart[1], "base64").toString("utf8");
+        assert.match(svg, /<svg /);
+        assert.match(svg, /<path /);
+    }
+    const events = (await reportDownload(894, "events.csv")).toString("utf8");
+    assert.match(events, /Trainer.*Gap/);
+    assert.match(events, /Trainer.*Unexpected zero/);
+    await click(33, 18); // Back to comparison
+
     await click(33, 18); // Home
     const [picker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);
     await picker.setFiles({
@@ -82,7 +107,7 @@ try {
     assert.match(imported[0], /Test pedals/);
     assert.match(imported[2], /,283$/);
     assert.deepEqual(errors, []);
-    console.log("Browser loaded", url, "Demo, file import and CSV downloads passed.");
+    console.log("Browser loaded", url, "Demo, file import, PDF, HTML graphs and CSV downloads passed.");
 } catch (error) {
     console.error(errors);
     await mkdir("artifacts/tests", {recursive: true});

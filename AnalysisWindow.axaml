@@ -30,7 +30,9 @@
   <DockPanel DockPanel.Dock="Top" Margin="1,0,0,14">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
     <Button x:Name="Csv" Click="SaveEvents" Content="Events CSV" Margin="0,0,8,0"/>
-    <Button Click="SaveReport" Content="Save HTML report" Classes="Primary"/>
+    <Button Click="SaveReport" Content="Save HTML report" Margin="0,0,8,0"/>
+    <Button x:Name="Pdf" Click="SavePdf" Content="Save PDF report" Classes="Primary"
+            ToolTip.Tip="Save the selected interval with comparison graphs, test results and notes"/>
    </StackPanel>
    <StackPanel>
     <TextBlock x:Name="Heading" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>

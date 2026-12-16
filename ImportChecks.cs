@@ -97,6 +97,12 @@ public partial class CompareWindow
         Expect(c.Chart.Rows[0][0] == 225 && c.Chart.Rows[0][1] == 234 && c.Chart.Compare(1, 0, 0, 240).Matched == 239, "time shift and gaps");
         c = Comparison.Build(set, Metric.Gps, Alignment.Clock, 0);
         Expect(c.Chart.Rows[0][1] is > 7 and < 9, "GPS separation in metres");
+        var gpsReport = new TestReport(c, 10, 220, TestLimits.Default(Metric.Gps), [0, -2]);
+        gpsReport.ExportHtml("TestRides/gps.html", "Simulated GPS track.");
+        gpsReport.ExportPdf("TestRides/gps.pdf", "Simulated GPS track.");
+        string gpsHtml = File.ReadAllText("TestRides/gps.html");
+        Expect(gpsHtml.Contains("GPS track comparison") && gpsHtml.Contains("GPS separation") &&
+            !gpsHtml.Contains("Bland-Altman") && !gpsHtml.Contains("Power zones"), "GPS-specific report");
         c.Export("TestRides/gps.csv", 0, 10);
         Expect(File.ReadLines("TestRides/gps.csv").Count() == 11, "GPS export");
         var untimed = "TestRides/points.gpx";

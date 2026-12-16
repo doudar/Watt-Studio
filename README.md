@@ -38,7 +38,13 @@ Open **Fields** above the cards to choose channels globally, or **Fields** on a 
 
 ![Sensor-specific display rules](docs/overrides.png)
 
-Choose **Analyze recording** after saving a test. For imported data choose **Analysis** in the comparison window. Select a time range and reference to investigate agreement, dropouts, isolated spikes, drift and peak efforts. Save findings to CSV or a printable HTML report.
+Choose **Analyze recording** after saving a desktop test or **Review recording** after stopping a browser recording. Imported files open in the comparison window. Choose a metric, select the reference sensor and drag over the chart to limit the report to an interval. Open **Analysis** to check the limits and add **Test notes**.
+
+- **Save PDF report** creates a printable, multi-page report with comparison graphs, individual sensor results, signal quality and the test settings.
+- **Save HTML report** creates one offline file with scalable graphs and data tables. Both formats use your sensor colors and unsmoothed readings. They work on desktop and in the browser without uploading the ride.
+- **Events CSV** exports all flagged events. The PDF and HTML reports include the first 100. Use **Export selection** in the comparison window for the aligned readings themselves.
+
+GPS reports show separation and path-length differences without exporting coordinates. Power reports include best efforts, energy and time in FTP zones for timed activities. See the [report guide](docs/Testing.md#comparison-reports) for the chart definitions.
 
 ![Test summary for simulated data](docs/results.png)
 
@@ -165,7 +171,7 @@ The [GitHub Actions workflow](.github/workflows/ci.yml) tests branch pushes and 
 
 A push to `main` or a manual run on `main` publishes after every platform passes. Other branches and pull requests only produce temporary workflow artifacts. The release job tags the tested commit, uploads all four installers, the standalone web app and checksums to a draft, then publishes the GitHub Release. A separate job deploys the tested site to GitHub Pages using the `github-pages` environment. Only the release job can write repository contents. Only the deployment job receives Pages and OIDC write permissions.
 
-The Pages build embeds scripts, compressed WebAssembly resources, fonts and notices in one HTML file. The same file ships in the GitHub Release with its checksum. CI tests it over HTTP and directly from disk with networking disabled. After deployment, a read-only job opens the public URL in Chrome, checks the commit and waits for the splash to disappear before testing the demo and CSV import and export.
+The Pages build embeds scripts, compressed WebAssembly resources, fonts and notices in one HTML file. The same file ships in the GitHub Release with its checksum. CI tests it over HTTP and directly from disk with networking disabled. After deployment, a read-only job opens the public URL in Chrome, checks the commit and waits for the splash to disappear before testing the demo, imports, PDF and HTML reports, and CSV downloads.
 
 The first tag uses the project version. The next release increments the patch number of the highest stable `vX.Y.Z` tag. Raise `Version` in `Watt-Studio.csproj` to start a new minor or major series. A rerun reuses an existing tag for that commit and skips an already published release.
 

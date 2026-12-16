@@ -174,19 +174,29 @@ public partial class AnalysisWindow : StudioWindow
         FocusRange = (Math.Max(0, item.Issue.Start - 10), Math.Min(data.Chart.Rows.Count, item.Issue.End + 10));
         Close();
     }
-    async void SaveEvents(object? sender, RoutedEventArgs e) => await Save(false);
-    async void SaveReport(object? sender, RoutedEventArgs e) => await Save(true);
-    async Task Save(bool html)
+    enum Export { Events, Html, Pdf }
+    async void SaveEvents(object? sender, RoutedEventArgs e) => await Save(Export.Events);
+    async void SaveReport(object? sender, RoutedEventArgs e) => await Save(Export.Html);
+    async void SavePdf(object? sender, RoutedEventArgs e) => await Save(Export.Pdf);
+    async Task Save(Export format)
     {
-        if (!Recalculate() || (!html && !Csv.IsEnabled)) return;
-        string? path = html
-            ? await Dialogs.Save(this, "Save printable report", "Watt-Studio report.html", "*.html")
-            : await Dialogs.Save(this, "Save event list", "Watt-Studio events.csv", "*.csv");
-        if (path == null) return;
+        if (!Recalculate() || (format == Export.Events && !Csv.IsEnabled)) return;
+        var (title, filename, pattern) = format switch
+        {
+            Export.Pdf => ("Save PDF report", "Watt-Studio report.pdf", "*.pdf"),
+            Export.Html => ("Save HTML report", "Watt-Studio report.html", "*.html"),
+            _ => ("Save event list", "Watt-Studio events.csv", "*.csv")
+        };
         try
         {
-            if (html) Report.ExportHtml(path, Notes.Text ?? "");
-            else Report.ExportEvents(path);
+            string? path = await Dialogs.Save(this, title, filename, pattern);
+            if (path == null) return;
+            switch (format)
+            {
+                case Export.Pdf: Report.ExportPdf(path, Notes.Text ?? ""); break;
+                case Export.Html: Report.ExportHtml(path, Notes.Text ?? ""); break;
+                default: Report.ExportEvents(path); break;
+            }
 #if BROWSER
             BrowserFiles.Download(path);
 #endif

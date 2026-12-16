@@ -27,6 +27,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
     <PackageReference Include="Avalonia.Headless" Version="11.3.23" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
     <PackageReference Include="Garmin.FIT.Sdk" Version="21.214.0" />
   </ItemGroup>
 </Project>
