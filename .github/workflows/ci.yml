@@ -53,7 +53,7 @@ jobs:
           - os: ubuntu-22.04
             rid: linux-x64
             extension: deb
-          - os: macos-15
+          - os: macos-26
             rid: osx-arm64
             extension: pkg
           - os: macos-15-intel
