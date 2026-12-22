@@ -45,7 +45,7 @@ partial class MainWindow : Window
         });
         foreach (var m in new[] { Metric.Power, Metric.Cadence, Metric.Heart }) visibility.SetGlobal(m, true);
         EarlierRideSlot.Content = EarlierRideLink(earlier, BrowseRides);
-        Graph.Changed = Refresh;
+        panes = new(Graph, LiveMetric, PaneCount, ChartScroll, MorePlots, Rebuild, Refresh, allFields: true);
         SensorPreferences.Watch(this, name => { if (session.Names.Contains(name)) Rebuild(); });
         timer.Tick += (_, _) => Tick();
         Closing += (_, _) =>
@@ -62,11 +62,13 @@ partial class MainWindow : Window
 
     void ResetLive(int history = 0)
     {
+        if (opened) hiddenSensors.Clear();
         file = null;
         review = opened = false;
         simulated = 0;
         recorder.Begin(meters.ToArray(), history: history);
         Graph.Data = session = recorder.Data;
+        hiddenSensors.IntersectWith(session.Names);
         Graph.Span = 0;
         Graph.Selection = null;
         if (n < 2) Graph.Difference = false;
@@ -89,7 +91,11 @@ partial class MainWindow : Window
         if (paths.Length == 0) return;
         if (compare != null) { compare.Activate(); _ = compare.Import(paths); return; }
         compare = new CompareWindow();
-        if (review && file != null && paths.Contains(file)) compare.InheritColors(session);
+        if (review && file != null && paths.Contains(file))
+        {
+            compare.InheritColors(session);
+            compare.InheritView(panes, hiddenSensors);
+        }
         compare.Closed += (_, _) => compare = null;
         compare.Show(this);
         _ = compare.Import(paths);
@@ -218,6 +224,7 @@ partial class MainWindow : Window
     void LoadRide(string path)
     {
         Graph.Data = session = Ride.Open(path);
+        hiddenSensors.Clear();
         recorder.Pause();
         Graph.Reference = Graph.Span = 0;
         Graph.Selection = null;
@@ -314,7 +321,7 @@ partial class MainWindow : Window
         var unit = selected.Unit == "W" ? " W" : "";
         string[] cols = ["Reference", "Avg" + unit, "Peak" + unit, "Δ" + unit, "Δ %", "MAE" + unit, "Paired"];
         string[] tips = ["Select a sensor as the reference", "Mean of available one-second values", "Highest one-second mean", "Mean reading minus the reference, paired seconds only", "Difference divided by the paired reference average", "Mean absolute error", "Time with data from both sensors"];
-        var row = new GridBox { Height = header ? 26 : 33, IsVisible = header || Shown(i, selected) };
+        var row = new GridBox { Height = header ? 26 : 33 };
         TextBlock[] items = new TextBlock[cols.Length];
         for (int c = 0; c < cols.Length; c++)
         {
@@ -345,7 +352,8 @@ partial class MainWindow : Window
             GridBox.SetColumn(element, c);
             row.Children.Add(element);
         }
-        Table.Children.Add(new Border { BorderBrush = WattStudio.Theme.Grid, BorderThickness = new Thickness(0, header ? 0 : 1, 0, 0), Child = row });
+        Table.Children.Add(new Border { BorderBrush = WattStudio.Theme.Grid, BorderThickness = new Thickness(0, header ? 0 : 1, 0, 0),
+            Child = row, IsVisible = header || Graph.VisibleSeries![i] });
         if (!header) cells.Add(items);
     }
     void Rebuild()
@@ -382,7 +390,7 @@ partial class MainWindow : Window
             for (int j = 0; j < labels.Length; j++)
             {
                 int index = j;
-                var b = new Button { Content = labels[j], Classes = { "Ghost" }, Padding = new Thickness(9, 4, 9, 4) };
+                var b = new Button { Content = labels[j], Classes = { "Ghost" }, Padding = new Thickness(panel == Ranges ? 9 : 6, 4) };
                 b.Click += (_, _) => { change(index); Refresh(); };
                 panel.Children.Add(b);
             }
@@ -412,7 +420,7 @@ partial class MainWindow : Window
         bool empty = true;
         for (int i = 0; i < n; i++)
         {
-            if (!Shown(i, selected)) continue;
+            if (!Graph.VisibleSeries![i]) continue;
             var s = Graph.Data.Compare(i, Graph.Reference, first, end);
             var row = cells[i];
             bool r = i == Graph.Reference;
@@ -424,9 +432,10 @@ partial class MainWindow : Window
             row[6].Text = Time(s.Matched);
         }
         Waiting.IsVisible = empty;
-        Waiting.Text = fields.Length == 0 && session.Metrics.Any() ? "All fields hidden. Choose Fields to show data." : Graph.Difference ? "Waiting for overlapping readings…" : review ? "No readings in this interval" : "Waiting for readings…";
+        Waiting.Text = fields.Length == 0 && session.Metrics.Any() ? "All fields hidden. Choose Fields to show data."
+            : fields.Length > 0 && !Graph.VisibleSeries!.Contains(true) ? "No visible sensors for this field. Check Show on a sensor card."
+            : Graph.Difference ? "Waiting for overlapping readings…" : review ? "No readings in this interval" : "Waiting for readings…";
         if (review) UpdateCards();
-        UpdatePlots();
-        Graph.InvalidateVisual();
+        panes.Update();
     }
 }

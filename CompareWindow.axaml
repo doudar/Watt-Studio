@@ -7,7 +7,7 @@
    <DockPanel>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
      <Button x:Name="AnalysisButton" Click="AnalysisClick" Content="Analysis" Margin="0,0,5,0"
-             ToolTip.Tip="Inspect sensor agreement and save a PDF or HTML report for the selected interval"/>
+             ToolTip.Tip="Analyze the primary pane and save a PDF or HTML report for its visible sensors"/>
      <Button x:Name="DetailsButton" Classes="Ghost" Click="DetailsClick" Content="Field details" Margin="0,0,10,0"/>
      <Button x:Name="ExportButton" Click="ExportClick" Content="Export selection" Margin="0,0,10,0"/>
      <Button x:Name="AddButton" Click="AddClick" Content="+  Add files" Classes="Primary"/>
@@ -43,18 +43,24 @@
         <Button x:Name="SmoothButton" Click="SmoothClick" Padding="10,6"/>
        </StackPanel>
        <Button x:Name="FieldsButton" Content="Fields" Click="FieldsClick" Margin="0,0,6,0" Padding="10,6"/>
-       <Button x:Name="SelectMetric" Click="MetricClick" HorizontalAlignment="Left" Padding="10,6" FontSize="14" Foreground="{StaticResource Rust}" MaxWidth="270"/>
+       <Button x:Name="PaneCount" Margin="0,0,6,0" Padding="10,6"/>
+       <Button x:Name="SelectMetric" HorizontalAlignment="Left" Padding="10,6" FontSize="14" Foreground="{StaticResource Rust}" MaxWidth="270" Margin="0,0,6,0"/>
       </DockPanel>
       <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
        <CheckBox x:Name="MapToggle" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,5,0" Content="OpenStreetMap" ToolTip.Tip="Load online map tiles. This sends visible map areas to OpenStreetMap." Click="MapToggleClick" IsVisible="False"/>
        <Button x:Name="ResetRange" Click="ResetClick" Content="Reset range" DockPanel.Dock="Right" Classes="Ghost"/>
        <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
-      <Grid>
-       <local:Plot x:Name="Graph"/>
-       <local:TrackView x:Name="Map" IsVisible="False"/>
-       <TextBlock x:Name="Empty" Foreground="{StaticResource Muted}" Background="{StaticResource Paper}" Padding="14,10" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Grid>
+      <ScrollViewer x:Name="ChartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+       <StackPanel>
+        <Grid>
+         <local:Plot x:Name="Graph"/>
+         <local:TrackView x:Name="Map" Height="{Binding #Graph.Height}" IsVisible="False"/>
+         <TextBlock x:Name="Empty" IsHitTestVisible="False" Foreground="{StaticResource Muted}" Background="{StaticResource Paper}" Padding="14,10" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <StackPanel x:Name="MorePlots"/>
+       </StackPanel>
+      </ScrollViewer>
      </DockPanel>
     </Border>
     <Border Grid.Row="2" Classes="Panel" Padding="16,12,16,12">

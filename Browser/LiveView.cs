@@ -18,6 +18,7 @@ sealed class LiveView : StudioWindow
         public readonly Button Retry = new() { Content = "Reconnect", Classes = { "Compact" } };
         public readonly Button Remove = new() { Content = "Remove", Classes = { "Ghost" } };
         public readonly Button Fields = new() { Content = "Fields", Classes = { "Compact" } };
+        public bool Show = true;
         public bool Lost;
     }
 
@@ -34,7 +35,7 @@ sealed class LiveView : StudioWindow
     readonly TextBox wheel = new() { Text = "2105", MaxLength = 4, Width = 65 };
     readonly StackPanel options = new() { Spacing = 5, Margin = new Thickness(0, 8, 0, 0) };
     readonly StackPanel cards = new() { Spacing = 8 };
-    readonly ComboBox metric = new() { MinWidth = 144, MaxWidth = 245 };
+    readonly ChartPanes panes;
     readonly Plot graph = new() { Span = 60 };
     readonly TextBlock duration = new() { FontFamily = Palette.Mono, FontSize = 18, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock heading = Heading("SENSORS");
@@ -45,8 +46,7 @@ sealed class LiveView : StudioWindow
     readonly string folder = Path.Combine(Path.GetTempPath(), "watt-" + Guid.NewGuid().ToString("N"));
     Metric[] shown = [];
     Metric selected = Metric.Power;
-    Metric? preferred;
-    bool picking, stopped, customized, updatingFields;
+    bool picking, stopped, customized;
     int nextWheel, fieldCount = -1;
     string problem = "", adapter = "", pickerHint = "";
     static TextBlock Heading(string text) => new() { Text = text, Classes = { "SectionTitle" } };
@@ -100,9 +100,13 @@ sealed class LiveView : StudioWindow
         DockAt(layout, left, Dock.Left);
 
         var panel = new DockPanel();
-        var title = new DockPanel();
-        DockAt(title, metric, Dock.Right);
-        title.Children.Add(Heading("TELEMETRY"));
+        var title = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var paneCount = new Button { Name = "PaneCount", Classes = { "Compact" } };
+        var metric = new Button { Name = "LiveMetric", Classes = { "Compact" }, MaxWidth = 245,
+            Foreground = Palette.AccentText, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8, 0) };
+        DockAt(title, Heading("TELEMETRY"), Dock.Left);
+        DockAt(title, paneCount, Dock.Right);
+        title.Children.Add(metric);
         DockAt(panel, title, Dock.Top);
         help.Margin = new Thickness(0, 10, 0, 0);
         DockAt(panel, help, Dock.Bottom);
@@ -110,7 +114,15 @@ sealed class LiveView : StudioWindow
         waiting.VerticalAlignment = VerticalAlignment.Center;
         waiting.MaxWidth = 320;
         waiting.TextAlignment = TextAlignment.Center;
-        panel.Children.Add(new Grid { Children = { graph, waiting } });
+        var morePlots = new StackPanel();
+        var chartScroll = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new StackPanel { Children = { new Grid { Children = { graph, waiting } }, morePlots } }
+        };
+        panel.Children.Add(chartScroll);
+        panes = new(graph, metric, paneCount, chartScroll, morePlots, Rebuild, Update);
         layout.Children.Add(Card(panel));
 
         add.Click += (_, _) =>
@@ -135,17 +147,13 @@ sealed class LiveView : StudioWindow
             {
                 var comparison = new CompareWindow();
                 comparison.InheritColors(recorder.Data);
+                comparison.InheritView(panes, sensors.Where(s => !s.Show).Select(s => s.Meter.Source.Label));
                 comparison.AddActivities(recorder.Data.Activities());
                 await comparison.ShowDialog(this);
             }
             catch (Exception error) { Warn(error.Message); }
         };
         fields.Click += (_, _) => EditFields(null);
-        metric.SelectionChanged += (_, _) =>
-        {
-            if (!updatingFields && metric.SelectedItem is Metric m) { preferred = selected = m; SetGraph(); }
-        };
-        graph.Changed = Update;
         clock.Tick += (_, _) => Tick();
         Opened += (_, _) =>
         {
@@ -176,8 +184,7 @@ sealed class LiveView : StudioWindow
     {
         recorder.Begin(sensors.Select(s => s.Meter).ToArray());
         graph.Selection = null;
-        fieldCount = -1;
-        Update();
+        Rebuild();
     }
     void AddCard(Sensor s)
     {
@@ -187,7 +194,14 @@ sealed class LiveView : StudioWindow
         swatch.Margin = new Thickness(0, 0, 8, 0);
         s.Name.VerticalAlignment = VerticalAlignment.Center;
         s.Name.TextTrimming = TextTrimming.CharacterEllipsis;
-        var title = new DockPanel { Children = { swatch, s.Name } };
+        var title = new DockPanel();
+        DockAt(title, ChartPanes.SensorToggle(s.Meter.Source.Name, s.Show, show =>
+        {
+            s.Show = show;
+            Rebuild();
+        }), Dock.Right);
+        DockAt(title, swatch, Dock.Left);
+        title.Children.Add(s.Name);
         var actions = Line();
         actions.Children.Add(s.Fields);
         actions.Children.Add(s.Retry);
@@ -282,6 +296,11 @@ sealed class LiveView : StudioWindow
         var picker = new FieldPicker(this, visibility, Available(sensor).Distinct(), sensor?.Meter.Source.Label);
         picker.Edited += () => { customized = true; fieldCount = -1; };
         await picker.ShowDialog(this);
+        Rebuild();
+    }
+
+    void Rebuild()
+    {
         fieldCount = -1;
         Update();
     }
@@ -299,29 +318,20 @@ sealed class LiveView : StudioWindow
                 if (!available.Any(m => Visible(s, m)) && available.FirstOrDefault() is Metric first)
                     visibility.SetGlobal(first, true);
             }
+        // Keep pane choices stable when the only sensor for a field is hidden.
+        // Prefer measurements over a battery level read before the first packet.
         shown = sensors.SelectMany(s => s.Meter.Latest.Keys.Where(m => Visible(s, m))).Distinct()
             .OrderBy(m => Array.IndexOf(Metric.Standard, m) switch { -1 => int.MaxValue, var i => i })
             .ThenBy(m => m == TelemetryMetrics.Battery)
             .ThenBy(m => m.Name).ToArray();
-        // Battery is often read before the first notification. Prefer a primary
-        // measurement as soon as it appears unless the user chose a field.
-        updatingFields = true;
-        metric.ItemsSource = shown;
-        selected = preferred != null && shown.Contains(preferred) ? preferred : shown.FirstOrDefault() ?? Metric.Power;
-        metric.SelectedItem = shown.Length == 0 ? null : selected;
-        updatingFields = false;
-        metric.IsVisible = shown.Length > 0;
         fields.IsEnabled = count > 0;
-        SetGraph();
-    }
-    void SetGraph()
-    {
-        graph.Selection = null;
         graph.Span = stopped ? 0 : 60;
-        graph.Data = recorder.Data.For(selected);
-        graph.LiveUnit = selected.Unit;
-        graph.VisibleSeries = sensors.Select(s => Visible(s, selected)).ToArray();
-        graph.InvalidateVisual();
+        selected = panes.Configure(shown, (plot, field) =>
+        {
+            plot.Data = recorder.Data.For(field);
+            plot.LiveUnit = field.Unit;
+            plot.VisibleSeries = sensors.Select(s => s.Show && Visible(s, field) && s.Meter.Latest.ContainsKey(field)).ToArray();
+        });
     }
 
     void Update()
@@ -363,8 +373,11 @@ sealed class LiveView : StudioWindow
                 }));
             s.Values.IsVisible = s.Values.Text?.Length > 0;
         }
-        graph.IsVisible = shown.Length > 0 && recorder.Data.Rows.Count > 0;
-        waiting.IsVisible = !graph.IsVisible;
+        bool hasSource = graph.VisibleSeries?.Any(v => v) == true;
+        waiting.IsVisible = !hasSource || recorder.Data.Rows.Count == 0;
+        // Keep the primary pane's height while its empty state is visible.
+        graph.Opacity = waiting.IsVisible ? 0 : 1;
+        graph.IsHitTestVisible = !waiting.IsVisible;
         string prompt = picking ? "Choose a sensor in your browser’s Bluetooth picker."
             : adapter != "" ? adapter : pickerHint;
         waiting.Foreground = !picking && adapter != "" ? Palette.Warning : Palette.Sub;
@@ -372,14 +385,15 @@ sealed class LiveView : StudioWindow
             : !stopped && !saving && prompt != "" ? prompt
             : sensors.Count == 0 ? "Wake your Bluetooth sensors, then choose Add sensor to start a live preview."
             : fieldCount > 0 && shown.Length == 0 ? "No fields selected. Use Fields to show readings."
+            : shown.Length > 0 && !hasSource ? "Select Show on a sensor that measures this field."
             : "Waiting for readings…";
         help.Text = stopped ? "Download the ZIP to keep this session and raw packets. Review recording opens the comparison tools."
             : saving ? "Recording all available fields. Keep this tab open and visible."
             : graph.Selection != null ? "Right-click the graph to return to the latest readings."
             : "Last 60 seconds  ·  Select a field to compare sensors. Side watts use reported balance.";
         if (problem != "") help.Text = "You can still import and compare recordings from the home screen.";
-        else if (!stopped && !saving && graph.IsVisible && prompt != "") help.Text = prompt;
-        graph.InvalidateVisual();
+        else if (!stopped && !saving && !waiting.IsVisible && prompt != "") help.Text = prompt;
+        panes.Update();
     }
 
     void ToggleRecording()
@@ -394,7 +408,6 @@ sealed class LiveView : StudioWindow
                 CanClose = false;
                 WebBluetooth.Recording(true);
                 note.Text = "";
-                SetGraph();
             }
             else
             {
@@ -403,10 +416,10 @@ sealed class LiveView : StudioWindow
                 stopped = CanClose = true;
                 WebBluetooth.Reset();
                 WebBluetooth.Recording(true);
-                SetGraph();
                 if (!recorder.Data.Metrics.Any()) Warn("No measurements received. Check sensor availability before another recording.");
             }
-            Update();
+            graph.Selection = null;
+            Rebuild();
         }
         catch (Exception ex)
         {

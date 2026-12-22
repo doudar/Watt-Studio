@@ -1,7 +1,76 @@
+using Avalonia.VisualTree;
+
 namespace WattStudio;
 
 public partial class CompareWindow
 {
+    static void CheckReportPanes(CompareWindow w)
+    {
+        static void Toggle(CheckBox box)
+        {
+            Expect(box.IsEnabled, "sensor toggle enabled");
+            box.IsChecked = box.IsChecked != true;
+            box.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        void ToggleCard(int i) => Toggle(w.Sources.Children[i].GetVisualDescendants()
+            .OfType<CheckBox>().Single(b => b.Name == "ShowSensor"));
+        Plot Second() => w.panes.ExtraPlots.Single();
+
+        w.panes.SetCount(2);
+        w.panes.Select(1, Metric.Altitude);
+        Expect(Second().Study!.Metric == Metric.Altitude, "change secondary field");
+        w.panes.Select(1, Metric.Heart);
+        w.Graph.Smoothing = 3;
+        Second().Selection = (10, 60);
+        Second().Changed!();
+        w.panes.Select(0, Metric.Heart);
+        Expect(w.metric == Metric.Heart && Second().Study!.Metric == Metric.Running &&
+            w.Graph.Bounds == (10, 60) && Second().Bounds == w.Graph.Bounds && Second().Smoothing == 3,
+            "swap panes while preserving interval and smoothing");
+        MainWindow.Render(w, "report-panes", 1200, 800);
+        double splitHeight = w.Graph.Height;
+
+        w.Graph.Difference = true;
+        ToggleCard(0);
+        Expect(w.reference == 1 && !w.Graph.Difference && !w.Delta.IsEnabled &&
+            w.Graph.VisibleSeries!.SequenceEqual([false, true]) && Second().VisibleSeries!.SequenceEqual([false, true]),
+            "hiding reference updates both panes and disables difference");
+        var window = w.CreateAnalysis();
+        var panel = (StackPanel)((Flyout)window.ReportSensors.Flyout!).Content!;
+        var sensors = panel.Children.OfType<CheckBox>().ToArray();
+        Expect(sensors.Length == 2 && sensors[0].IsChecked == false && !sensors[1].IsEnabled &&
+            window.Report.Results.Single().Source == 1, "report can restore a hidden sensor and keeps one selected");
+        Toggle(sensors[0]);
+        Expect(window.Report.Results.Length == 2 && window.PlotTab.IsVisible &&
+            window.Report.Results.All(s => s.Basic.Matched == 49), "restore paired analysis for the selected interval");
+        Toggle(sensors[1]);
+        Expect(window.Report.Reference == w.sources[0].Name && !window.PlotTab.IsVisible &&
+            window.Report.Results.Single().Source == 0 && Second().VisibleSeries!.SequenceEqual([true, false]),
+            "report toggle updates reference, pair plots and secondary pane");
+        window.Report.ExportHtml("TestRides/panes.html", "");
+        string html = File.ReadAllText("TestRides/panes.html");
+        var (first, end) = w.Graph.Bounds;
+        w.data!.Export("TestRides/panes.csv", first, end);
+        var csv = File.ReadAllLines("TestRides/panes.csv");
+        Expect(html.Contains(w.sources[0].Name) && !html.Contains(w.sources[1].Name) &&
+            csv.Length == 51 && csv[0].Contains(w.sources[0].Name) && !csv[0].Contains(w.sources[1].Name),
+            "HTML and aligned CSV exclude hidden sensor and retain selected range");
+        window.Close();
+
+        ToggleCard(0);
+        Expect(!w.AnalysisButton.IsEnabled && !w.ExportButton.IsEnabled && w.Empty.IsVisible &&
+            Second().VisibleSeries!.All(v => !v), "all sensors hidden");
+        ToggleCard(0);
+        ToggleCard(1);
+        w.Graph.Selection = null;
+        w.Graph.Smoothing = 1;
+        w.panes.Select(0, Metric.Running);
+        w.panes.SetCount(1);
+        Expect(w.panes.ExtraPlots.Count == 0 && w.Graph.Height > splitHeight && w.metric == Metric.Running &&
+            w.reference == 0 && w.Graph.VisibleSeries!.All(v => v) && w.AnalysisButton.IsEnabled && w.ExportButton.IsEnabled,
+            "one full-height pane with all sensors restored");
+    }
+
     static void CheckAnalysis()
     {
         static Activity Make(string name, params double[] watts)
@@ -59,8 +128,11 @@ public partial class CompareWindow
             Math.Round(1.012 * p + 3 * Math.Cos(i * .5) + (i == 200 ? 72 : 0))).ToArray());
         var pedals = Make("Dual pedals", target.Select((p, i) => i is 410 or 411 ? 0 :
             Math.Round(1.021 * p + Math.Sin(i * .47) * 2 + i * .003)).ToArray());
-        data = Comparison.Build([baseline, crank, pedals], Metric.Power, Alignment.Elapsed, 0);
-        var window = new AnalysisWindow(data, 0, 900, [0, 0, 0], TestLimits.Default(Metric.Power), "Bench test");
+        var parent = new CompareWindow { testNotes = "Bench test" };
+        parent.AddActivities([baseline, crank, pedals]);
+        parent.mode = Alignment.Elapsed;
+        parent.Draw();
+        var window = parent.CreateAnalysis();
         window.Report.ExportPdf("TestRides/bench.pdf", "Simulated bench test. Warm-up followed by one-minute steps.");
         window.Report.ExportHtml("TestRides/bench.html", "Simulated bench test. Warm-up followed by one-minute steps.");
         MainWindow.Render(window, "analysis", 1024, 685);
@@ -76,6 +148,7 @@ public partial class CompareWindow
         MainWindow.Render(window, "events", 1024, 685);
         window.JumpButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Expect(window.FocusRange == (85, 109), "jump to missing data with context");
+        parent.Close();
         CheckReportCases();
     }
 

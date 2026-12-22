@@ -93,7 +93,21 @@ try {
     const events = (await reportDownload(894, "events.csv")).toString("utf8");
     assert.match(events, /Trainer.*Gap/);
     assert.match(events, /Trainer.*Unexpected zero/);
+    await click(780, 80); // Sensors
+    await click(701, 191); // Hide Trainer
+    await click(640, 70); // Dismiss the sensor picker
+    const filtered = (await reportDownload(1030, "report.html")).toString("utf8");
+    assert.doesNotMatch(filtered, /Trainer/);
+    assert.match(filtered, /Crank/);
     await click(33, 18); // Back to comparison
+    await click(425, 147); // Pane count
+    await click(415, 207); // Two panes
+    await click(495, 369); // Make Heart rate primary
+    const heart = await exportCsv();
+    assert.match(heart[0], /Pedals Heart rate/);
+    assert.doesNotMatch(heart[0], /Trainer|Crank|Power/);
+    await click(227, 477); // Restore Trainer from the card
+    assert.match((await exportCsv())[0], /Pedals Heart rate.*Trainer Heart rate/);
 
     await click(33, 18); // Home
     const [picker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);

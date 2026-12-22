@@ -23,7 +23,10 @@ sealed class Comparison
         if (sources.Any(a => !a.Timed)) return Alignment.Points;
         return sources.Max(a => a.End) - sources.Min(a => a.Start) <= 604800 && sources.Max(a => a.Start) <= sources.Min(a => a.End) ? Alignment.Clock : Alignment.Elapsed;
     }
-    public static Metric? VisibleField(Activity source, Metric metric, FieldVisibility? visibility)
+    public static Metric? VisibleField(Activity source, Metric metric, FieldVisibility? visibility) =>
+        source.Hidden ? null : MatchedField(source, metric, visibility);
+
+    public static Metric? MatchedField(Activity source, Metric metric, FieldVisibility? visibility)
     {
         // A manual match cannot reveal a hidden channel through a visible alias,
         // nor override a hidden source for the selected comparison.
@@ -44,7 +47,8 @@ sealed class Comparison
         var labels = sources.Select(a => a.Name).ToArray();
         var chart = new Ride(labels, mode == Alignment.Clock ? DateTimeOffset.FromUnixTimeSeconds(first) : DateTimeOffset.UnixEpoch);
         bool gps = metric == Metric.Gps;
-        var fields = new Metric?[count];
+        var fields = sources.Select(a => VisibleField(a, metric, visibility)).ToArray();
+        if (fields[reference] == null) reference = Math.Max(0, Array.FindIndex(fields, f => f != null));
         var tracks = new Location?[count][];
         for (int i = 0; i < length; i++)
         {
@@ -53,10 +57,9 @@ sealed class Comparison
         for (int col = 0; col < count; col++)
         {
             var a = sources[col];
-            var key = VisibleField(a, metric, visibility);
+            var key = fields[col];
             if (gps) tracks[col] = new Location?[length];
             if (key == null) continue;
-            fields[col] = key;
             int prior = -1, n = 0;
             for (int j = 0; j < a.Points.Count; j++)
             {

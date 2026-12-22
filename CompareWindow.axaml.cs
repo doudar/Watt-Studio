@@ -3,6 +3,7 @@ using Palette = WattStudio.Theme;
 using Avalonia.Platform.Storage;
 #endif
 using Avalonia.Data;
+using static WattStudio.ChartPanes;
 using static WattStudio.Theme;
 
 namespace WattStudio;
@@ -11,6 +12,7 @@ public partial class CompareWindow : StudioWindow
 {
     readonly List<Activity> sources = [];
     readonly FieldVisibility visibility = new();
+    readonly ChartPanes panes;
     readonly Dictionary<Metric, TestLimits> testLimits = [];
     string testNotes = "";
     Metric metric = Metric.Power;
@@ -27,7 +29,7 @@ public partial class CompareWindow : StudioWindow
     public CompareWindow()
     {
         InitializeComponent();
-        Graph.Changed = Refresh;
+        panes = new(Graph, SelectMetric, PaneCount, ChartScroll, MorePlots, Draw, Refresh);
         SensorPreferences.Watch(this, name => { if (Graph.Data.Names.Contains(name)) RefreshSources(); });
 #if !BROWSER
         DragDrop.SetAllowDrop(this, true);
@@ -113,7 +115,13 @@ public partial class CompareWindow : StudioWindow
         return compute();
     }
     Ride? initialColors;
+    HashSet<string>? initiallyHidden;
     internal void InheritColors(Ride ride) => initialColors = ride;
+    internal void InheritView(ChartPanes view, IEnumerable<string> hiddenNames)
+    {
+        panes.Inherit(view);
+        initiallyHidden = hiddenNames.ToHashSet();
+    }
 
     internal void AddActivities(IEnumerable<Activity> activities)
     {
@@ -126,8 +134,11 @@ public partial class CompareWindow : StudioWindow
             string name = activity.Name;
             for (int n = 2; sources.Any(s => s.Name == name); n++) name = $"{activity.Name} ({n})";
             // Share immutable samples; display names and offsets belong to this comparison.
-            sources.Add(activity.Duplicate(name));
+            var source = activity.Duplicate(name);
+            source.Hidden = initiallyHidden?.Contains(name) == true;
+            sources.Add(source);
         }
+        initiallyHidden = null;
         var suggested = Comparison.Suggest(sources);
         if (before == 0 || suggested == Alignment.Points || (mode == Alignment.Clock && suggested != mode))
         {
@@ -142,16 +153,10 @@ public partial class CompareWindow : StudioWindow
         var choices = Choices;
         if (!choices.Contains(metric) || sources.Count(a => Available(a, metric)) < 2)
             metric = choices.OrderByDescending(m => sources.Count(a => Available(a, m))).FirstOrDefault() ?? Metric.Power;
-        reference = AvailableReference();
         Graph.Difference = false;
         Graph.Selection = null;
         if (sources.Count == 0) { mode = Alignment.Elapsed; testNotes = ""; }
         Draw();
-    }
-    int AvailableReference()
-    {
-        if (sources.Count == 0 || Available(sources[reference], metric)) return reference;
-        return Math.Max(0, sources.FindIndex(a => Available(a, metric)));
     }
     void FieldsClick(object? sender, RoutedEventArgs e) => EditFields(null);
     async void EditFields(Activity? a)
@@ -161,44 +166,46 @@ public partial class CompareWindow : StudioWindow
     }
     void UpdateVisibility()
     {
-        if (!Choices.Contains(metric) && Choices.FirstOrDefault() is Metric next) Choose(next);
-        else Draw();
+        var choices = Choices;
+        if (!choices.Contains(metric)) metric = choices.FirstOrDefault() ?? Metric.Power;
+        Draw();
     }
     void MapToggleClick(object? sender, RoutedEventArgs e)
     {
         Map.ShowMap = MapToggle.IsChecked == true;
         Refresh();
     }
-    // The browser's bundled font has no triangle glyph. Draw the same arrow on every OS.
-    static DockPanel Dropdown(TextBlock caption)
-    {
-        var icon = new PathIcon { Width = 9, Height = 5, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(7, 0, 0, 0), Data = StreamGeometry.Parse("M0 0 L9 0 L4.5 5 Z") };
-        DockPanel.SetDock(icon, Dock.Right);
-        return new DockPanel { Children = { icon, caption } };
-    }
     void Draw()
     {
         CountText.Text = $"Activities   ·   {sources.Count}";
         bool any = sources.Count > 0;
-        DetailsButton.IsEnabled = sources.Any(a => a.Details.Count > 0) || Choices.Any(m => m.Developer);
+        DetailsButton.IsEnabled = sources.Any(a => !a.Hidden && (a.Details.Count > 0 ||
+            a.Metrics.Any(m => m.Developer && visibility.Visible(a.Name, m))));
         AddButton.IsEnabled = sources.Count < 8;
         Align.IsEnabled = any;
         Align.Content = Dropdown(new TextBlock { Text = mode switch { Alignment.Clock => "Align by UTC clock", Alignment.Elapsed => "Align activity starts", _ => "Align by point order" } });
         AlignHint.Text = mode switch { Alignment.Clock => "Actual timestamps · one-second bins", Alignment.Elapsed => "First samples aligned at 00:00", _ => "One row per point. Time is not aligned." };
         FieldsButton.IsEnabled = AllFields.Any();
-        SelectMetric.IsEnabled = Choices.Length > 0;
-        SelectMetric.Content = SelectMetric.IsEnabled ? Dropdown(new TextBlock { Text = metric.ToString(), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 222 }) : "Choose fields";
-        ToolTip.SetTip(SelectMetric, metric.ToString());
-        reference = AvailableReference();
-        data = any ? Comparison.Build(sources, metric, mode, reference, visibility) : null;
-        Graph.VisibleSeries = data?.Fields.Select(f => f != null).ToArray();
-        if (data?.Fields.Count(f => f != null) < 2) Graph.Difference = false;
-        Graph.Study = data;
-        data?.Chart.InheritColors(initialColors ?? Graph.Data);
+        var fields = Choices;
+        // Keep the track checkboxes reachable after the last track is unchecked.
+        if (metric == Metric.Gps && !fields.Contains(Metric.Gps) && AllFields.Contains(Metric.Gps))
+            fields = [Metric.Gps, .. fields];
+        metric = panes.Configure(fields, (plot, field) =>
+        {
+            var study = any ? Comparison.Build(sources, field, mode, reference, visibility) : null;
+            if (plot == Graph)
+            {
+                if (field != data?.Metric || study?.Fields.Count(f => f != null) < 2) Graph.Difference = false;
+                reference = study?.Reference ?? 0;
+                data = study;
+            }
+            study?.Chart.InheritColors(initialColors ?? Graph.Data);
+            plot.Study = study;
+            plot.Data = study?.Chart ?? new Ride([], DateTimeOffset.Now);
+            plot.VisibleSeries = study?.Fields.Select(f => f != null).ToArray();
+            plot.Reference = study?.Reference ?? 0;
+        }, metric);
         initialColors = null;
-        Graph.Data = data?.Chart ?? new Ride([], DateTimeOffset.Now);
-        Graph.Reference = reference;
         if (Graph.Selection?.end > Graph.Data.Rows.Count) Graph.Selection = null;
         RefreshSources();
     }
@@ -252,7 +259,7 @@ public partial class CompareWindow : StudioWindow
         {
             GroupName = "Source",
             Content = name,
-            IsChecked = i == reference,
+            IsChecked = i == reference && Available(a, metric),
             IsEnabled = Available(a, metric),
             VerticalContentAlignment = VerticalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -261,7 +268,10 @@ public partial class CompareWindow : StudioWindow
         ToolTip.SetTip(radio, a.Name + "   ·   Use as reference");
         radio.Click += (_, _) => { if (reference != i) { reference = i; Draw(); } };
         row.Children.Add(radio); stack.Children.Add(row);
-        var desc = Label(a.Description, Sub, 12); ToolTip.SetTip(desc, a.Description); desc.Margin = new Thickness(0, 1, 0, 6); stack.Children.Add(desc);
+        var desc = Label(a.Description, Sub, 12);
+        ToolTip.SetTip(desc, a.Description);
+        desc.Margin = new Thickness(0, 1, 0, 6);
+        stack.Children.Add(desc);
         var field = data!.Fields[i];
         var channelRow = new DockPanel();
         var fields = ControlButton("Fields", () => EditFields(a));
@@ -276,8 +286,8 @@ public partial class CompareWindow : StudioWindow
             var track = new CheckBox
             {
                 Content = hasGps ? $"{a.Points.Count(p => p.Position != null):N0} GPS fixes" : "No coordinates",
-                IsChecked = field != null,
-                IsEnabled = hasGps,
+                IsChecked = hasGps && visibility.Visible(a.Name, Metric.Gps),
+                IsEnabled = hasGps && !a.Hidden,
                 VerticalAlignment = VerticalAlignment.Center
             };
             ToolTip.SetTip(track, "Show or hide this track");
@@ -292,7 +302,7 @@ public partial class CompareWindow : StudioWindow
             bool hidden = field == null && a.Field(metric) != null;
             string title = field?.ToString() ?? (hidden ? "Hidden" : "Choose a field");
             if (field == Metric.Distance && a.DerivedDistance) title = "Distance from GPS (km)";
-            button.IsEnabled = visibility.Visible(a.Name, metric) && (options.Count > 0 || a.Mapping.ContainsKey(metric));
+            button.IsEnabled = !a.Hidden && visibility.Visible(a.Name, metric) && (options.Count > 0 || a.Mapping.ContainsKey(metric));
             var fieldLabel = Label(button.IsEnabled ? title : hidden ? "Hidden" : "No compatible field", Text, 12);
             button.Content = button.IsEnabled ? Dropdown(fieldLabel) : fieldLabel;
             ToolTip.SetTip(button, title + " · Match an alternative field with the same unit");
@@ -301,8 +311,12 @@ public partial class CompareWindow : StudioWindow
             )));
             channelRow.Children.Add(button);
         }
-        var offset = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        var text = new TextBox { Text = a.Shift.ToString(), TextAlignment = TextAlignment.Center, Padding = new Thickness(2), Width = 62, MinWidth = 0, FontSize = 13 };
+        var actions = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var show = SensorToggle(a.Name, !a.Hidden, visible => { a.Hidden = !visible; Draw(); });
+        DockPanel.SetDock(show, Dock.Right);
+        actions.Children.Add(show);
+        var offset = new StackPanel { Orientation = Orientation.Horizontal };
+        var text = new TextBox { Text = a.Shift.ToString(), TextAlignment = TextAlignment.Center, Padding = new Thickness(2), Width = 56, MinWidth = 0, FontSize = 13 };
         ToolTip.SetTip(text, "Signed offset. Enter to apply.");
         void Update(int delta)
         {
@@ -317,7 +331,9 @@ public partial class CompareWindow : StudioWindow
         offset.Children.Add(ControlButton("−", () => Update(-1)));
         offset.Children.Add(text); offset.Children.Add(ControlButton("+", () => Update(1)));
         offset.Children.Add(ControlButton("Set", () => Update(0)));
-        stack.Children.Add(offset);
+        foreach (var b in offset.Children.OfType<Button>()) b.Padding = new Thickness(4, 3);
+        actions.Children.Add(offset);
+        stack.Children.Add(actions);
         Sources.Children.Add(new Border { Classes = { "Panel" }, Child = stack, Margin = new Thickness(0, 0, 0, 9), Padding = new Thickness(12, 9, 10, 10) });
     }
     static void Menu(Button b, IEnumerable<(string title, Action action)> items)
@@ -367,24 +383,29 @@ public partial class CompareWindow : StudioWindow
         }
         Menu(Align, [("UTC clock", () => Set(Alignment.Clock)), ("Elapsed time", () => Set(Alignment.Elapsed)), ("Point order", () => Set(Alignment.Points)), ("Match current signal (±90 s)", MatchSignals), ("Reset offsets", () => Set(mode))]);
     }
-    void Choose(Metric next)
-    {
-        metric = next;
-        Graph.Difference = false;
-        reference = AvailableReference();
-        Draw();
-    }
-    void MetricClick(object? sender, RoutedEventArgs e) => Menu(SelectMetric, Choices.Select(m => (m.ToString(), (Action)(() => Choose(m)))));
     void OverlayClick(object? sender, RoutedEventArgs e) { Graph.Difference = false; Refresh(); }
     void DiffClick(object? sender, RoutedEventArgs e) { Graph.Difference = true; Refresh(); }
     void SmoothClick(object? sender, RoutedEventArgs e) => Menu(SmoothButton, new[] { 1, 3, 10, 30 }.Select(n => (n + (mode == Alignment.Points ? " points" : " seconds"), (Action)(() => { Graph.Smoothing = n; Refresh(); }))));
     void ResetClick(object? sender, RoutedEventArgs e) { Graph.Selection = null; Refresh(); }
+    AnalysisWindow CreateAnalysis()
+    {
+        var (first, end) = Graph.Bounds;
+        var limits = testLimits.GetValueOrDefault(metric, TestLimits.Default(metric));
+        var window = new AnalysisWindow(data!, first, end, sources.Select(a => a.Shift).ToArray(), limits, testNotes);
+        var candidates = Enumerable.Range(0, sources.Count)
+            .Where(i => Comparison.MatchedField(sources[i], metric, visibility) != null).ToArray();
+        window.ConfigureSensors(candidates, (index, show) =>
+        {
+            sources[index].Hidden = !show;
+            Draw();
+            return data!;
+        });
+        return window;
+    }
     async void AnalysisClick(object? sender, RoutedEventArgs e)
     {
         if (data == null) return;
-        var (first, end) = Graph.Bounds;
-        var limits = testLimits.GetValueOrDefault(metric, TestLimits.Default(metric));
-        var window = new AnalysisWindow(data, first, end, sources.Select(a => a.Shift).ToArray(), limits, testNotes);
+        var window = CreateAnalysis();
         await window.ShowDialog(this);
         testNotes = window.Notes.Text ?? "";
         testLimits[metric] = window.Report.Limits;
@@ -413,8 +434,9 @@ public partial class CompareWindow : StudioWindow
     async void DetailsClick(object? sender, RoutedEventArgs e) => await FieldDetails().ShowDialog(this);
     StudioWindow FieldDetails()
     {
+        var sources = this.sources.Where(a => !a.Hidden).ToList();
         var properties = new List<string[]>();
-        foreach (var m in Choices.Where(x => x.Developer))
+        foreach (var m in Choices.Where(x => x.Developer && sources.Any(a => a.Metrics.Contains(x))))
         {
             var row = new string[sources.Count + 1]; row[0] = "Record · " + m;
             for (int i = 0; i < sources.Count; i++)
@@ -480,20 +502,20 @@ public partial class CompareWindow : StudioWindow
         Delta.IsEnabled = visible > 1;
         BaseView.Foreground = !Graph.Difference ? Mint : Sub; Delta.Foreground = Graph.Difference ? Mint : Sub;
         SmoothButton.Content = Dropdown(new TextBlock { Text = Graph.Smoothing + (mode == Alignment.Points ? " pts" : " s") });
-        SmoothButton.IsEnabled = !Route;
+        SmoothButton.IsEnabled = !Route || panes.ExtraPlots.Count > 0;
         Map.IsVisible = Route;
         MapToggle.IsVisible = Route;
         MapToggle.IsEnabled = visible > 0;
         ToolTip.SetTip(MapToggle, "OpenStreetMap receives your IP and approximate map area. Circle = start, square = end.");
         Graph.IsVisible = !Route;
-        Graph.InvalidateVisual();
+        panes.Update();
         ResetRange.IsEnabled = Graph.Selection != null;
         ExportButton.IsEnabled = visible > 0 && end > first;
         AnalysisButton.IsEnabled = ExportButton.IsEnabled;
         if (Route && data != null) Map.Show(data, first, end);
         Hint.Text = Route ? "○ Start   □ End   ·   Scroll to zoom   ·   Drag to pan   ·   Right-click to fit" : "Drag for an interval  ·  Right-click to reset";
         ToolTip.SetTip(Hint, Hint.Text);
-        Summary.Text = gps ? "GPS separation (m)" : "Comparison" + (metric.Unit == "" ? "" : "  ·  " + metric.Unit);
+        Summary.Text = gps ? "GPS separation (m)" : "Comparison  ·  " + metric;
         Interval.Text = data != null ? $"{data.Tick(first)}  –  {data.Tick(end - 1)}" + (mode == Alignment.Clock ? " UTC" : "") : "";
         Footer.Text = gps ? "Path Δ compares track lengths between the first and last shared fixes. Select a time range in Separation." : "Δ = mean difference from reference   ·   MAE = mean absolute error   ·   Paired = shared samples";
         bool any = false, paired = false;
@@ -523,6 +545,8 @@ public partial class CompareWindow : StudioWindow
         Empty.IsVisible = !any || (!paired && Graph.Difference);
         Empty.Text = sources.Count == 0 ? "Add FIT, GPX or Watt-Studio CSV files to begin." : !any ? "No samples in this range. Choose another field or reset the range." : "No paired samples. Check the fields, reference and time alignment.";
         if (!paired && visible > 1 && any) Footer.Text = "No overlapping values for this reference. Check field matches or try elapsed time.";
-        if (sources.Count > 0 && visible == 0) Empty.Text = "No visible samples. Use Fields to show data.";
+        if (sources.Count > 0 && visible == 0) Empty.Text = sources.Any(a => a.Hidden)
+            ? "No visible sensors for this field. Select Show on a sensor or choose another field."
+            : "No visible samples. Use Fields to show data.";
     }
 }

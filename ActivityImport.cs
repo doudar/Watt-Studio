@@ -46,6 +46,7 @@ sealed class Activity(string name)
     public bool Timed;
     public long Start, End;
     public int Shift;
+    public bool Hidden;
     public string Sport = "";
     public bool DerivedDistance;
     public Dictionary<Metric, Metric> Mapping = [];

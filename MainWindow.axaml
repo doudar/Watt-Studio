@@ -94,26 +94,27 @@
             <Border Classes="Panel" Padding="13,11,13,9">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <Button x:Name="LiveMetric" Classes="Compact" Click="MetricClick" Margin="0,0,8,0" MaxWidth="168" Foreground="{StaticResource Rust}" FontSize="13" ToolTip.Tip="Choose the field for comparison"/>
-                        <Border Background="{StaticResource Aluminium}" CornerRadius="5" Padding="3" HorizontalAlignment="Left"><StackPanel Orientation="Horizontal" x:Name="Views"/></Border>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="PaneCount" Classes="Compact" FontSize="13" Margin="0,0,8,0"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                            <Border Background="{StaticResource Aluminium}" CornerRadius="5" Padding="3" Margin="0,0,18,0"><StackPanel Orientation="Horizontal" x:Name="Views"/></Border>
                             <TextBlock Text="Smoothing" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="13" Margin="0,0,10,0"/>
                             <Border Background="{StaticResource Aluminium}" CornerRadius="5" Padding="3"><StackPanel x:Name="Smooth" Orientation="Horizontal"/></Border>
                         </StackPanel>
+                        <Button x:Name="LiveMetric" Classes="Compact" HorizontalAlignment="Left" MaxWidth="245" Foreground="{StaticResource Rust}" FontSize="13"/>
                     </DockPanel>
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                         <StackPanel x:Name="Ranges" Orientation="Horizontal" DockPanel.Dock="Right"/>
                         <TextBlock x:Name="Hint" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-                    <Grid>
-                        <ScrollViewer x:Name="ChartScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" SizeChanged="ChartSizeChanged">
-                            <StackPanel>
+                    <ScrollViewer x:Name="ChartScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <Grid>
                                 <local:Plot x:Name="Graph"/>
-                                <StackPanel x:Name="MorePlots"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                        <TextBlock x:Name="Waiting" Text="Waiting for readings…" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" Background="{StaticResource Paper}" Padding="12,6"/>
-                    </Grid>
+                                <TextBlock x:Name="Waiting" Text="Waiting for readings…" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" Background="{StaticResource Paper}" Padding="12,6" IsHitTestVisible="False"/>
+                            </Grid>
+                            <StackPanel x:Name="MorePlots"/>
+                        </StackPanel>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
             <Border Grid.Row="2" Classes="Panel" Padding="15,10,15,8">

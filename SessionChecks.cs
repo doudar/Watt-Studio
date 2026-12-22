@@ -5,6 +5,7 @@ namespace WattStudio;
 sealed partial class TrackView
 {
     internal bool HasStreetTiles => tiles.Values.Any(tile => tile != null);
+    internal bool StreetTilesReady => tiles.Count > 0 && fetching.Count == 0 && tiles.Values.All(tile => tile != null);
 }
 
 partial class MainWindow

@@ -29,10 +29,10 @@ class Plot : Control
     string Tick(int t) => Study?.Tick(t) ?? WattStudio.Theme.Time(t);
     Point? pointer;
     int? anchor;
-    double X1 => Study == null ? 60 : 82;
-    double X2 => Math.Max(61, base.Bounds.Width - (Study == null ? 34 : 47));
-    double Y2 => Math.Max(20, base.Bounds.Height - 34);
-    const double Y1 = 20;
+    const double X1 = 82;
+    double X2 => Math.Max(X1 + 1, base.Bounds.Width - (Study == null ? 34 : 47));
+    double Y2 => Math.Max(20, base.Bounds.Height - (base.Bounds.Height < 135 ? 26 : 34));
+    double Y1 => base.Bounds.Height < 135 ? 12 : 20;
     int WidthSeconds => Math.Max(2, Selection?.end - Selection?.start ?? (Span == 0 ? Math.Max(Study == null ? 30 : 2, Data.Rows.Count) : Span));
     int At(double x) => Math.Clamp(Bounds.first + (int)Math.Round((x - X1) / (X2 - X1) * (WidthSeconds - 1)), Bounds.first, Math.Max(Bounds.first, Bounds.end - 1));
     double X(int s) => X1 + (s - Bounds.first) * (X2 - X1) / (WidthSeconds - 1);
@@ -139,7 +139,9 @@ class Plot : Control
         {
             double y = Y(tick);
             dc.DrawLine(tick == 0 && Difference ? new Pen(WattStudio.Theme.Faint, 1) : grid, new(X1, y), new(X2, y));
-            Label(dc, tick.ToString(step < .01 ? "0.#####" : step < 1 ? "0.##" : "0.#") + " " + (Unit.Length <= 5 ? Unit : ""), X1 - 10, y, WattStudio.Theme.Faint, 1);
+            string value = tick.ToString(step < .01 ? "0.#####" : step < 1 ? "0.##" : "0.#");
+            if (Unit.Length > 0 && value.Length + Unit.Length < 10) value += " " + Unit;
+            Label(dc, value, X1 - 10, y, WattStudio.Theme.Faint, 1);
         }
         int ticks = Math.Min(WidthSeconds - 1, Math.Clamp((int)((X2 - X1) / 105), 2, 8));
         int tickStride = (int)Math.Ceiling(WidthSeconds / (double)ticks);
@@ -149,7 +151,7 @@ class Plot : Control
         {
             int second = first + i * tickStride;
             double x = X(second);
-            Label(dc, Tick(second), x, Y2 + 18, WattStudio.Theme.Faint, .5);
+            Label(dc, Tick(second), x, Y2 + (base.Bounds.Height < 135 ? 14 : 18), WattStudio.Theme.Faint, .5);
         }
         for (int i = values.Length - 1; i >= 0; i--)
         {

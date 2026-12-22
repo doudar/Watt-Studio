@@ -29,6 +29,8 @@
  <DockPanel>
   <DockPanel DockPanel.Dock="Top" Margin="1,0,0,14">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+    <Button x:Name="ReportSensors" x:FieldModifier="internal" IsVisible="False" Margin="0,0,8,0"
+            ToolTip.Tip="Choose the sensors to include in the analysis, saved reports and comparison panes"/>
     <Button x:Name="Csv" Click="SaveEvents" Content="Events CSV" Margin="0,0,8,0"/>
     <Button Click="SaveReport" Content="Save HTML report" Margin="0,0,8,0"/>
     <Button x:Name="Pdf" Click="SavePdf" Content="Save PDF report" Classes="Primary"

@@ -34,7 +34,11 @@ Current packages have no publisher certificate. The macOS app has an ad hoc sign
 
 ## Configure the dashboard
 
-Open **Fields** above the cards to choose channels globally, or **Fields** on a sensor to override individual settings. Hidden data continues recording. Choose a chart title to focus the comparison table on that metric. **Details** shows the live sample age, rate, longest gap and notification bytes. Field presets include source exceptions, so use consistent sensor names between tests.
+Use the pane count dropdown above the charts on the dashboard or in Compare. Choose **1 pane** and **Power (W)** for a full-height power chart. To see heart rate underneath, choose **2 panes** and select **Heart rate (bpm)** in the lower pane. Drag across either chart to inspect the same interval in both. **Make primary** moves a field to the top and uses it for the comparison table, analysis and exports.
+
+Clear **Show** on a sensor card to hide that sensor across all panes and reports. Check it again to restore the sensor. Recording continues for every sensor. In **Analysis**, open **Sensors** to review which sources will appear in your PDF, HTML and event exports. If you hide the reference, check the newly selected reference before saving.
+
+Open **Fields** above the cards to choose channels globally, or **Fields** on a sensor to override individual settings. **Details** shows the live sample age, rate, longest gap and notification bytes. Field presets include source exceptions, so use consistent sensor names between tests.
 
 ![Sensor-specific display rules](docs/overrides.png)
 
@@ -82,9 +86,13 @@ For Polar, COROS, Garmin and Wahoo watches, choose an activity export containing
 
 ### GPS comparison
 
-![Offline track overlay of simulated recordings](docs/routes.png)
+![Two simulated GPS tracks following Manhattan streets beside Central Park on OpenStreetMap](docs/routes.png)
 
-Choose **GPS tracks** to overlay the courses. Use the checkboxes to show or hide individual tracks. The **OpenStreetMap** toggle requests street tiles for the visible area, which reveals the approximate location and your IP address to the tile provider. Tiles are cached locally. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for the paired positions. **Separation** charts the distance between corresponding fixes. Select an interval on this chart and return to **Tracks** to inspect the route segment. On untimed tracks, separation compares point order only.
+The simulated route follows Fifth Avenue and loops through Manhattan’s Upper East Side. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+Choose **GPS tracks** in the primary pane to overlay the courses. Use the checkboxes to show or hide individual tracks. Turn on **OpenStreetMap** for the street background shown above. This requests tiles for the visible area, which reveals the approximate location and your IP address to the tile provider. Tiles are cached locally.
+
+Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for the paired positions. **Separation** charts the distance between corresponding fixes. Select an interval on this chart and return to **Tracks** to inspect the route segment. You can also display **GPS separation** in a lower pane alongside another metric. On untimed tracks, separation compares point order only.
 
 ### File limits
 
@@ -202,6 +210,7 @@ These optional environment variables enable additional checks.
 | `WATTSTUDIO_TEST_RIDE` | Full path to an unmodified session CSV | Reopen the recording and compare its export with the original |
 | `WATTSTUDIO_ANT_TEST` | `1` | Listen on the ANT+ USB stick and record a short sample if power is available |
 | `WATTSTUDIO_SCAN_TEST` | `1` | Scan for nearby BLE and DirCon meters for five seconds |
+| `WATTSTUDIO_MAP_SCREENSHOT` | `1` | Load OpenStreetMap tiles for the simulated route and save `routes-osm.png` in the test folder |
 
 ## License
 

@@ -8,6 +8,39 @@ public partial class CompareWindow
     {
         if (!condition) throw new Exception("Activity test failed: " + message);
     }
+
+    // Simulate a run up Fifth Avenue and back via Madison, Lexington and Third.
+    // Map reference © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+    static IEnumerable<Location> UpperEastSideLoop(int seconds)
+    {
+        Location[] path =
+        [
+            new(40.78407, -73.95855, 0),
+            new(40.78791, -73.95578, 0),
+            new(40.78724, -73.95417, 0),
+            new(40.78594, -73.95512, 0),
+            new(40.78460, -73.95189, 0),
+            new(40.78333, -73.95280, 0),
+            new(40.78266, -73.95119, 0),
+            new(40.78013, -73.95301, 0),
+            new(40.78281, -73.95946, 0),
+            new(40.78407, -73.95855, 0)
+        ];
+        double[] distance = new double[path.Length];
+        for (int i = 1; i < path.Length; i++)
+            distance[i] = distance[i - 1] + Location.Metres(path[i - 1], path[i]);
+        int leg = 1;
+        for (int i = 0; i <= seconds; i++)
+        {
+            double at = distance[^1] * ((double)i / seconds);
+            while (at > distance[leg]) leg++;
+            var a = path[leg - 1];
+            var b = path[leg];
+            double f = (at - distance[leg - 1]) / (distance[leg] - distance[leg - 1]);
+            yield return new(a.Lat + f * (b.Lat - a.Lat), a.Lon + f * (b.Lon - a.Lon), 0);
+        }
+    }
+
     internal static async Task CheckImports()
     {
         Directory.CreateDirectory("TestRides");
@@ -32,11 +65,11 @@ public partial class CompareWindow
             var summary = new Fit.SessionMesg(); summary.SetSport(Fit.Sport.Running); summary.SetStartTime(new Fit.DateTime(time));
             var segment = new XElement("trkseg");
             XNamespace ext = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1";
-            for (int i = 0; i < 240; i++)
+            var loop = UpperEastSideLoop(640).ToArray();
+            for (int i = 0; i < loop.Length; i++)
             {
-                double t = i / 239.0 * 2 * Math.PI;
-                double lat = 46 + .003 * Math.Sin(t) + .0009 * Math.Sin(t * 3);
-                double lon = 7 + .007 * Math.Cos(t) + .001 * Math.Cos(t * 4);
+                double t = i / (loop.Length - 1.0) * 2 * Math.PI;
+                var (lat, lon, _) = loop[i];
                 int watts = (int)(225 + 45 * Math.Sin(t * 3) + 13 * Math.Sin(t * 13) + 5 * Math.Sin(t * 42));
                 var r = new Fit.RecordMesg();
                 r.SetTimestamp(new Fit.DateTime(time + (uint)i));
@@ -113,15 +146,33 @@ public partial class CompareWindow
         await w.Import([fit, gpx]);
         Expect(w.sources.Count == 2, "multiple file selection");
         w.sources[1].Shift = -2;
-        w.Choose(Metric.Running);
+        w.panes.Select(0, Metric.Running);
         MainWindow.Render(w, "activities", 1200, 760);
         var details = w.FieldDetails();
         MainWindow.Render(details, "field-details", 920, 510);
         details.Close();
-        w.Choose(Metric.Gps);
-        MainWindow.Render(w, "routes", 1200, 760);
+        CheckReportPanes(w);
+        w.panes.Select(0, Metric.Gps);
+        MainWindow.Render(w, "routes", 1200, 900);
         Expect(w.MapToggle.IsVisible && !w.Map.ShowMap, "map tiles are opt-in");
+        if (Environment.GetEnvironmentVariable("WATTSTUDIO_MAP_SCREENSHOT") == "1")
+        {
+            w.MapToggle.IsChecked = true;
+            w.MapToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            MainWindow.Render(w, "routes-loading", 1200, 900);
+            for (int n = 0; n < 300 && !w.Map.StreetTilesReady; n++) await Task.Delay(100);
+            MainWindow.Render(w, "routes-osm", 1200, 900);
+            Expect(w.Map.StreetTilesReady, "load the OpenStreetMap screenshot");
+            w.MapToggle.IsChecked = false;
+            w.MapToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
         Expect(double.IsFinite(w.data!.DistanceDelta(1, 0, 240)), "GPS path delta");
+        w.sources[0].Hidden = true;
+        w.Draw();
+        Expect(w.reference == 1 && w.data!.Tracks[0].All(t => t == null) && w.visibility.Visible(w.sources[0].Name, Metric.Gps),
+            "sensor visibility filters the map independently of track settings");
+        w.sources[0].Hidden = false;
+        w.reference = 0;
         w.visibility.SetOverride(w.sources[0].Name, Metric.Gps, false);
         w.UpdateVisibility();
         Expect(w.reference == 1 && w.data!.Tracks[0].All(t => t == null), "hidden routes and reference fallback");
@@ -137,7 +188,7 @@ public partial class CompareWindow
         Expect(w.Choices.Contains(Metric.Gps), "show one hidden source");
         w.visibility.Reset();
         w.reference = 0;
-        w.Choose(dev); w.sources[1].Mapping[dev] = Metric.Running; w.Draw();
+        w.panes.Select(0, dev); w.sources[1].Mapping[dev] = Metric.Running; w.Draw();
         Expect(w.data!.Chart.Rows[0][1] == 234, "manual field mapping");
         w.visibility.SetOverride(w.sources[1].Name, Metric.Running, false);
         w.UpdateVisibility();
@@ -148,13 +199,13 @@ public partial class CompareWindow
         w.Draw();
         w.Graph.Difference = true; w.Refresh();
         MainWindow.Render(w, "developer", 984, 615);
-        w.Choose(Metric.Heart);
+        w.panes.Select(0, Metric.Heart);
         w.Graph.Selection = (10, 60);
-        w.Choose(Metric.Altitude);
+        w.panes.Select(0, Metric.Altitude);
         Expect(w.Graph.Bounds == (10, 60), "share selection across fields");
-        w.Choose(Metric.Distance);
+        w.panes.Select(0, Metric.Distance);
         Expect(w.data!.Chart.Rows[100][0] is > .399 and < .401, "distance in kilometres");
-        w.Choose(Metric.Steps);
+        w.panes.Select(0, Metric.Steps);
         Expect(w.data!.Chart.Compare(1, 0, 0, 240).Bias == 1, "step cadence comparison");
         w.Close();
         CheckAnalysis();

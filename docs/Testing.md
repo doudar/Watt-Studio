@@ -4,13 +4,15 @@
 
 1. Choose **Try a demo ride**, or add a reference meter and the device under test. Start with power, heart rate and cadence. A different available field can appear automatically for a sensor that provides none of those.
 2. Open **Fields** on the dashboard to choose channels globally. Each sensor card has its own **Fields** control. **Auto** follows the global choice. **Show** and **Hide** override it for that sensor. Search by name or unit. **All auto** removes overrides for matching fields. Save the configuration as a named preset to repeat the test. Live and imported fields have separate display settings.
-3. Choose a primary field and reference. Each additional graph has its own units. Move the pointer or drag an interval on any graph to line up the others. Use **Details** for live channel age, peak gap, sample rate, device details and the latest received bytes.
+3. Choose the pane count above the charts, then select a metric in each pane. Use **1 pane** and **Power (W)** for a full-height power chart. The number of panes available follows the fields you have enabled. Picking a metric already on screen swaps the two panes. **Make primary** brings a lower pane to the top. Choose a reference, then move the pointer or drag an interval on any chart to line up the others. Scroll to reach additional panes in a small window.
 4. Press **Record**, perform the test and choose **Stop & save**. Hidden fields still record. Choose **Analyze recording** for detailed comparisons or **Compare files** to combine recordings with FIT and GPX files.
 5. Check clock alignment and the reference before interpreting errors. Select **Analysis**, set limits appropriate for the test and inspect any flagged intervals. Save the PDF or HTML report and export the event table if needed. A pass rate describes the selected data and thresholds. It cannot establish the accuracy of the reference meter.
 
 ## Comparison reports
 
-Choose **Save PDF report** or **Save HTML report** in **Analysis**. Saving applies edited thresholds and includes the text from **Test notes**. Each file covers one selected metric, the visible sources and the selected range. Use **Reset range** to include the full test. Both formats work offline.
+Use **Show** on each card to include or exclude a sensor from all panes without changing its field settings. In **Analysis**, **Sensors** lists the sources that can supply the primary metric. Changes there also update the comparison charts. Hiding the reference selects another visible source. Keep at least one sensor selected for a report.
+
+Choose **Save PDF report** or **Save HTML report** in **Analysis**. Saving applies edited thresholds and includes the text from **Test notes**. Each file covers the primary metric, visible sources and selected range. Use **Reset range** to include the full test. Both formats work offline.
 
 - **Aligned readings** overlays the original comparison values after offsets. A blank segment indicates missing readings. The graphs use unsmoothed data even when the on-screen chart is smoothed. Long traces retain the endpoints and minimum and maximum of each display interval.
 - **Difference from reference** shows the sensor reading minus the reference. Positive values mean the sensor reads high. The shaded band follows the greater of your absolute tolerance and the percentage of the reference magnitude. Orange marks above the graph locate flagged events, including gaps, spikes and unexpected zeros.

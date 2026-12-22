@@ -6,7 +6,7 @@ namespace WattStudio;
 
 public partial class AnalysisWindow : StudioWindow
 {
-    readonly Comparison data = null!;
+    Comparison data = null!;
     readonly int first, end;
     readonly int[] shifts = [];
     readonly List<TextBox> values = [];
@@ -24,8 +24,6 @@ public partial class AnalysisWindow : StudioWindow
         Report = new(data, first, end, limits, shifts);
         Notes.Text = notes;
         Heading.Text = "Test analysis   /   " + Report.Title;
-        Context.Text = $"Reference   {Report.Reference}     ·     {Report.Range}";
-        ToolTip.SetTip(Context, Context.Text);
         watts = Report.Power.Count > 0;
         gps = data.Metric == Metric.Gps;
         void Input(string label, double value, bool show = true)
@@ -52,6 +50,43 @@ public partial class AnalysisWindow : StudioWindow
         Input("Spike size", limits.Jump);
         Input("FTP (W)", limits.Ftp, watts);
         Display();
+    }
+    internal void ConfigureSensors(int[] candidates, Func<int, bool, Comparison> show)
+    {
+        var panel = new StackPanel { Spacing = 9, MaxWidth = 340 };
+        panel.Children.Add(new TextBlock { Text = "Include in reports and charts", FontWeight = FontWeight.SemiBold });
+        var toggles = new Dictionary<int, CheckBox>();
+        void Update()
+        {
+            ReportSensors.Content = ChartPanes.Dropdown(new TextBlock { Text = $"Sensors ({Report.Results.Length})" });
+            foreach (var (i, toggle) in toggles)
+            {
+                toggle.IsChecked = data.Fields[i] != null;
+                toggle.IsEnabled = toggle.IsChecked != true || Report.Results.Length > 1;
+                toggle.Content = new TextBlock
+                {
+                    Text = data.Labels[i] + (i == data.Reference ? "  ·  Reference" : ""),
+                    Foreground = data.Chart.ColorAt(i).Text, TextTrimming = TextTrimming.CharacterEllipsis
+                };
+            }
+        }
+        foreach (int i in candidates)
+        {
+            var toggle = new CheckBox();
+            toggle.Click += (_, _) =>
+            {
+                data = show(i, toggle.IsChecked == true);
+                Report = new(data, first, end, Report.Limits, shifts);
+                Update();
+                Display();
+            };
+            toggles.Add(i, toggle);
+            panel.Children.Add(toggle);
+        }
+        panel.Children.Add(new TextBlock { Text = "Keep at least one sensor selected.", Classes = { "Help" } });
+        ReportSensors.Flyout = new Flyout { Content = panel, Placement = PlacementMode.Bottom };
+        ReportSensors.IsVisible = true;
+        Update();
     }
     void Apply(object? sender, RoutedEventArgs e) => Recalculate();
     bool Recalculate()
@@ -128,8 +163,13 @@ public partial class AnalysisWindow : StudioWindow
     sealed record EventRow(Finding Issue, string Sensor, string Kind, string Start, string Last, int Bins, string Baseline, string Value);
     void Display()
     {
-        Status.Foreground = Palette.Sub;
-        Status.Text = Report.Conditions;
+        Context.Text = $"Reference   {Report.Reference}     ·     {Report.Range}";
+        ToolTip.SetTip(Context, Context.Text);
+        if (!changed)
+        {
+            Status.Foreground = Palette.Sub;
+            Status.Text = Report.Conditions;
+        }
         Tables(Summary, Report.Overview);
         Tables(Bands, [Report.ByIntensity]);
         Tables(Power, Report.Power);
@@ -140,7 +180,7 @@ public partial class AnalysisWindow : StudioWindow
         EventList.ItemsSource = Report.Events.Take(10000).Select(e => new EventRow(e, data.Labels[e.Source], e.Kind,
             data.Tick(e.Start), data.Tick(e.End - 1), e.End - e.Start,
             F(data.Chart.Rows[e.Start][data.Reference]), F(data.Chart.Rows[e.Start][e.Source]))).ToArray();
-        if (Report.Events.Length > 10000) Status.Text += " Showing the first 10,000 events. Save CSV for all events.";
+        if (!changed && Report.Events.Length > 10000) Status.Text += " Showing the first 10,000 events. Save CSV for all events.";
         if (Csv.IsEnabled) EventList.SelectedIndex = 0;
         PowerTab.IsVisible = watts;
         var pairs = Report.Results.Where(s => !gps && s.Source != data.Reference && s.Basic.Matched > 0)
