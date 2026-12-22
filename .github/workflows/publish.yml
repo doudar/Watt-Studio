@@ -1,0 +1,42 @@
+name: Publish one download
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+jobs:
+  upload:
+    name: Add ${{ inputs.platform }} to v${{ inputs.version }}
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # The checksum list and the Latest link have a single writer. Queue every
+    # finished platform, including when several jobs finish at the same time.
+    concurrency:
+      group: watt-studio-release
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: installer-${{ inputs.platform }}
+          path: installers
+      - name: Add tested download and refresh checksums
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ inputs.platform }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-list -n 1 "refs/tags/v$VERSION")" = "$GITHUB_SHA"
+          node scripts/release.mjs

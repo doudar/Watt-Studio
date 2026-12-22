@@ -22,7 +22,7 @@ If Pages opens a blank tab, try the [alternate page](https://doudar.github.io/Wa
 
 ## Get started on desktop
 
-Choose your installer from the [latest release](https://github.com/doudar/Watt-Studio/releases/latest). Each package includes the .NET runtime. Choose **Try a demo ride** to explore the graphs without hardware.
+Choose your installer from the [latest release](https://github.com/doudar/Watt-Studio/releases/latest). Downloads appear as each platform passes its checks. If yours is still building, check [earlier releases](https://github.com/doudar/Watt-Studio/releases). Each package includes the .NET runtime. Choose **Try a demo ride** to explore the graphs without hardware.
 
 | System | Installer | Setup |
 | --- | --- | --- |
@@ -177,11 +177,13 @@ Open [localhost](http://127.0.0.1:8080/). Use HTTPS for remote hosting. The serv
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) tests branch pushes and pull requests on Windows, Linux, both Mac architectures and the browser. Desktop jobs run the headless checks and build self-contained installers. The browser job tests simulated Bluetooth devices and runs the published site under the project URL path in headless Chrome. The [Windows](packaging/windows/build.ps1), [Linux](packaging/linux/build.sh) and [macOS](packaging/macos/build.sh) scripts are also usable on their respective hosts.
 
-A push to `main` or a manual run on `main` publishes after every platform passes. Other branches and pull requests only produce temporary workflow artifacts. The release job tags the tested commit, uploads all four installers, the standalone web app and checksums to a draft, then publishes the GitHub Release. A separate job deploys the tested site to GitHub Pages using the `github-pages` environment. Only the release job can write repository contents. Only the deployment job receives Pages and OIDC write permissions.
+A push or manual run on `main` reserves one version tag for the commit. Windows, Linux, Intel Mac, Apple Silicon Mac and the browser build and test independently. The first successful platform publishes the release. Each subsequent platform adds its download to that release and refreshes `SHA256SUMS.txt`. If a job fails or a runner is unavailable, rerun the failed jobs to fill in missing downloads. Existing installers and HTML files stay intact. Other branches and pull requests only produce temporary workflow artifacts.
+
+The browser tests alone gate the GitHub Pages deployment. The release becomes **Latest** when the standalone web app is available for the current commit, keeping the offline download link working. Only the version and publishing jobs can write repository contents. Only the Pages deployment job receives Pages and OIDC write permissions.
 
 The Pages build embeds scripts, compressed WebAssembly resources, fonts and notices in one HTML file. The same file ships in the GitHub Release with its checksum. CI tests it over HTTP and directly from disk with networking disabled. After deployment, a read-only job opens the public URL in Chrome, checks the commit and waits for the splash to disappear before testing the demo, imports, PDF and HTML reports, and CSV downloads.
 
-The first tag uses the project version. The next release increments the patch number of the highest stable `vX.Y.Z` tag. Raise `Version` in `Watt-Studio.csproj` to start a new minor or major series. A rerun reuses an existing tag for that commit and skips an already published release.
+The first tag uses the project version. The next release increments the patch number of the highest stable `vX.Y.Z` tag. Raise `Version` in `Watt-Studio.csproj` to start a new minor or major series. A rerun reuses the tag for that commit.
 
 ## Tests
 
@@ -190,6 +192,7 @@ With Node.js 22 and Chrome installed, test the web publish output using the foll
 ```sh
 npm ci --prefix Browser/tests --ignore-scripts
 node --test Browser/tests/bluetooth.test.mjs
+node --test scripts/release.test.mjs
 node Browser/tests/startup.mjs artifacts/web/wwwroot
 node Browser/tests/smoke.mjs artifacts/web/wwwroot
 node Browser/tests/package.mjs artifacts/web/wwwroot artifacts/pages
