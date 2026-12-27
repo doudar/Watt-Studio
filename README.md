@@ -46,7 +46,7 @@ Choose **Analyze recording** after saving a desktop test or **Review recording**
 
 - **Save PDF report** creates a printable, multi-page report with comparison graphs, individual sensor results, signal quality and the test settings.
 - **Save HTML report** creates one offline file with scalable graphs and data tables. Both formats use your sensor colors and unsmoothed readings. They work on desktop and in the browser without uploading the ride.
-- **Events CSV** exports all flagged events. The PDF and HTML reports include the first 100. Use **Export selection** in the comparison window for the aligned readings themselves.
+- **Events CSV** saves every flagged interval and the readings at its start. Reopen the file with **Import files** in the browser or **Open CSV** on desktop to review the event list. For charts or a new analysis, open the original activities. Use **Export selection** in the comparison window to save the aligned readings.
 
 GPS reports show separation and path-length differences without exporting coordinates. Power reports include best efforts, energy and time in FTP zones for timed activities. See the [report guide](docs/Testing.md#comparison-reports) for the chart definitions.
 

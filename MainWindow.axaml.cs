@@ -217,9 +217,13 @@ partial class MainWindow : Window
     async void BrowseRides(string initial)
     {
         if (Recording) return;
-        var paths = await Dialogs.Open(this, "Open a Watt-Studio recording", ["*.csv"], false, initial);
+        var paths = await Dialogs.Open(this, "Open a Watt-Studio recording or Events CSV", ["*.csv"], false, initial);
         if (paths.Length == 0 || Recording) return;
-        try { LoadRide(paths[0]); } catch (Exception ex) { Error("Could not open this recording", ex); }
+        try
+        {
+            if (!await EventWindow.TryOpen(this, paths[0]) && !Recording) LoadRide(paths[0]);
+        }
+        catch (Exception ex) { Error("Could not open this CSV", ex); }
     }
     void LoadRide(string path)
     {

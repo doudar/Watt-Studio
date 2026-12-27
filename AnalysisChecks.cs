@@ -122,6 +122,24 @@ public partial class CompareWindow
             html.Contains("data:image/svg+xml;base64,") && html.Contains("Isolated spike"), "graphs and event log embedded in report");
         var events = File.ReadAllLines("TestRides/events.csv");
         Expect(events.Length == 5 && events[1].StartsWith("\"'=Watch, one\""), "event export and spreadsheet safety");
+        var saved = EventCsv.TryRead("TestRides/events.csv")!;
+        Expect(saved.Reference == baseline.Name && saved.Unit == "W" && saved.Mode == Alignment.Elapsed &&
+            saved.Rows.Select(r => r.Kind).SequenceEqual(report.Events.Select(e => e.Kind)), "reopen event context and order");
+        Expect(saved.Rows[1] is { Sensor: "'=Watch, one", Field: "Power", Start: 3, Last: 4, Bins: 2, Baseline: 100, Value: null }
+            && saved.Rows[2].Value == 0, "quoted sensor, inclusive gap and measured zero in Events CSV");
+        foreach (var mode in new[] { Alignment.Clock, Alignment.Points })
+        {
+            var comparison = Comparison.Build([baseline, meter], Metric.Power, mode, 0);
+            new TestReport(comparison, 2, 10, limits, [0, 0]).ExportEvents("TestRides/renamed.csv");
+            var reopened = EventCsv.TryRead("TestRides/renamed.csv")!;
+            Expect(reopened.Mode == mode && reopened.Rows.Count == 2 &&
+                reopened.Rows[0].StartText == (mode == Alignment.Clock ? "1970-01-01 00:00:03" : "4"),
+                "event alignment in selected interval: " + mode);
+        }
+        File.WriteAllLines("TestRides/bad-events.csv", [events[0], events[1], events[2].Replace(",3,4,2,", ",3,4,1,")]);
+        bool rejected = false;
+        try { EventCsv.TryRead("TestRides/bad-events.csv"); } catch (InvalidDataException) { rejected = true; }
+        Expect(rejected, "inconsistent event interval rejected without partial results");
         var target = Enumerable.Range(0, 900).Select(i => Math.Round(180 + (i / 60 % 4) * 38 + Math.Sin(i * .13) * 9)).ToArray();
         baseline = Make("Bench trainer", target);
         var crank = Make("Crank spider", target.Select((p, i) => i is >= 95 and <= 98 ? gap :

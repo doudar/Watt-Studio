@@ -158,7 +158,7 @@ sealed partial class TestReport
     public void ExportEvents(string path)
     {
         using var writer = new StreamWriter(path, false, new UTF8Encoding(true));
-        writer.WriteLine("Sensor,Reference,Field,Unit,Event,Alignment,Start,Last,Bins,Reference at start,Sensor at start");
+        writer.WriteLine(EventCsv.Header);
         string Stamp(int i) => data.Mode == Alignment.Clock ? Ride.Stamp(data.Chart.Start.AddSeconds(i))
             : (data.Origin + i + (data.Mode == Alignment.Points ? 1 : 0)).ToString(CultureInfo.InvariantCulture);
         static string Value(double v) => double.IsFinite(v) ? v.ToString("R", CultureInfo.InvariantCulture) : "";

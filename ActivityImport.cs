@@ -108,9 +108,13 @@ sealed class Activity(string name)
 static class ActivityImport
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    public static Activity[] Read(string path)
+    internal static void CheckSize(string path)
     {
         if (new FileInfo(path).Length > 128L * 1024 * 1024) throw new InvalidDataException("File exceeds 128 MB.");
+    }
+    public static Activity[] Read(string path)
+    {
+        CheckSize(path);
         string name = Path.GetFileNameWithoutExtension(path);
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
