@@ -103,6 +103,7 @@ static partial class Power
             switch (message.Kind)
             {
                 case "inventory": return Subscriptions(message.Channels ?? []);
+                case "disconnected": throw new BleDisconnectedException();
                 case "ready":
                     state(message.Text);
                     if (src.Rssi is short dbm && src.AdvertisedAt is DateTimeOffset at)

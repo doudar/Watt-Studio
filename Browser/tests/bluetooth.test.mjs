@@ -96,7 +96,7 @@ test("a blocked picker reports a permission issue and remains retryable", async 
     }
 });
 
-test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async () => {
+function fixture(performance = globalThis.performance) {
     const context = vm.createContext({
         isSecureContext: true, navigator: {}, performance, setInterval, clearInterval,
         Event, EventTarget, DOMException, addEventListener() {}
@@ -109,6 +109,11 @@ test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async
     const fake = context.bleFixture;
     const drain = () => JSON.parse(ble.drain() || "[]");
     const settle = () => new Promise(resolve => setImmediate(resolve));
+    return {ble, fake, drain, settle};
+}
+
+test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async () => {
+    const {ble, fake, drain, settle} = fixture();
     try {
         const choosing = ble.choose(false);
         assert.equal(fake.choices.length, 1);
@@ -143,4 +148,59 @@ test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async
     } finally { ble.reset(); }
     assert.ok(fake.devices.every(d => !d.gatt.connected));
     assert.equal(ble.drain(), "");
+});
+
+test("delayed drain preserves link and packet timing and distinguishes GATT loss from setup failure", async () => {
+    let now = 100;
+    const {ble, fake, drain, settle} = fixture({now: () => now});
+    try {
+        await ble.choose(false);
+        await settle();
+        now = 200;
+        fake.devices[0].emit(0);
+        now = 310;
+        fake.disconnect(0);
+        now = 420;
+        fake.devices[0].gatt.connect = async () => { throw new Error("Disconnected"); };
+        ble.retry("pedals");
+        await settle();
+        now = 1000;
+        const events = drain().filter(e => e.age !== undefined);
+        assert.deepEqual(events.map(e => [e.kind, e.age, e.disconnected]), [
+            ["data", 900, undefined], // Battery read during setup
+            ["ready", 900, undefined],
+            ["data", 800, undefined],
+            ["lost", 690, true],
+            ["lost", 580, false]
+        ]);
+    } finally { ble.reset(); }
+});
+
+test("an overflowing queue marks only affected sensors at their first lost packet", async () => {
+    let now = 0;
+    const {ble, fake, drain, settle} = fixture({now: () => now});
+    try {
+        for (let i = 0; i < 3; ++i) await ble.choose(false);
+        await settle();
+        drain();
+        for (let i = 0; i < 8192; ++i) fake.devices[0].emit(200);
+        now = 100;
+        fake.devices[1].emit(210);
+        now = 150;
+        fake.devices[1].emit(211);
+        now = 200;
+        fake.devices[0].emit(201);
+        now = 220;
+        fake.disconnect(1);
+        now = 1000;
+        const events = drain();
+        assert.equal(events.filter(e => e.kind === "data").length, 8192);
+        assert.deepEqual(events.slice(8192).map(e => [e.kind, e.id, e.age]), [
+            ["overflow", "crank", 900], ["overflow", "pedals", 800],
+            ["lost", "crank", 780], ["issue", "", undefined]
+        ]);
+        assert.match(events.at(-1).text, /^3 packets dropped/);
+        fake.devices[0].emit(202);
+        assert.deepEqual(drain().map(e => e.kind), ["data"]);
+    } finally { ble.reset(); }
 });

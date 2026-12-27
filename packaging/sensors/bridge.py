@@ -138,7 +138,7 @@ async def connect(address, commands):
         emit("inventory", channels=inventory(client.services))
         plan = await asyncio.wait_for(commands.get(), timeout=15)
         await stream(client, disconnected, plan, emit)
-    raise RuntimeError("Bluetooth disconnected.")
+    emit("disconnected")
 
 
 async def main():

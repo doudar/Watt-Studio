@@ -12,7 +12,8 @@ globalThis.wattBle = (() => {
     const info = n => [0x2a24, 0x2a25, 0x2a26, 0x2a27, 0x2a28, 0x2a29, 0x2a38, 0x2a5d].includes(n);
     const hex = Array.from({length: 256}, (_, i) => i.toString(16).padStart(2, "0"));
     const devices = new Map();
-    let pending = [], generation = 0, choosing = false, recording = false, dropped = 0;
+    const dropped = new Map();
+    let pending = [], generation = 0, choosing = false, recording = false;
 
     function problem() {
         if (!globalThis.isSecureContext) return "Bluetooth requires HTTPS or localhost.";
@@ -44,15 +45,23 @@ globalThis.wattBle = (() => {
         return "Bluetooth support varies by browser. We recommend desktop Chrome for live recording. File comparison works here.";
     }
     function send(kind, id = "", text = "", extra = {}) {
-        if (kind === "data" && pending.length >= 8192) { dropped++; return; }
+        if (kind === "data" && pending.length >= 8192) {
+            // Keep one timestamp per affected sensor, in order with link changes.
+            if (!dropped.has(id)) pending.push({kind: "overflow", id, text, age: extra.age});
+            dropped.set(id, (dropped.get(id) || 0) + 1);
+            return;
+        }
         pending.push({kind, id, text, ...extra});
     }
     function drain() {
-        if (dropped) send("issue", "", dropped + " packets dropped while the tab was inactive. Keep the recorder visible.");
-        dropped = 0;
+        if (dropped.size) {
+            const total = [...dropped.values()].reduce((a, b) => a + b);
+            send("issue", "", total + " packets dropped while the tab was inactive. Keep the recorder visible.");
+            dropped.clear();
+        }
         if (!pending.length) return "";
         const now = performance.now();
-        for (const event of pending) if (event.kind === "data") event.age = now - event.age;
+        for (const event of pending) if (event.age !== undefined) event.age = now - event.age;
         const result = JSON.stringify(pending);
         pending = [];
         return result;
@@ -68,6 +77,7 @@ globalThis.wattBle = (() => {
         const entry = devices.get(id);
         if (entry) stop(entry);
         devices.delete(id);
+        dropped.delete(id);
         pending = pending.filter(message => message.id !== id);
     }
 
@@ -76,12 +86,13 @@ globalThis.wattBle = (() => {
         const entry = {device, cleanup: [], closed: false};
         devices.set(id, entry);
         send("connecting", id, device.name || "Bluetooth sensor");
-        const fail = message => {
+        const fail = (message, disconnected = false) => {
             if (entry.closed) return;
+            const age = performance.now();
             stop(entry);
-            send("lost", id, message);
+            send("lost", id, message, {age, disconnected});
         };
-        const lost = () => fail("Disconnected");
+        const lost = () => fail("Disconnected", true);
         device.addEventListener("gattserverdisconnected", lost);
         entry.cleanup.push(() => device.removeEventListener("gattserverdisconnected", lost));
         try {
@@ -140,7 +151,7 @@ globalThis.wattBle = (() => {
                 try { for (const poll of polls) if (!entry.closed) await poll(); }
                 finally { polling = false; }
             }, 30000);
-            send("ready", id, "Connected");
+            send("ready", id, "Connected", {age: performance.now()});
         } catch (error) { fail(error.message || "Bluetooth connection failed."); }
     }
 
@@ -211,7 +222,7 @@ globalThis.wattBle = (() => {
         for (const entry of devices.values()) stop(entry);
         devices.clear();
         pending = [];
-        dropped = 0;
+        dropped.clear();
     }
     addEventListener("beforeunload", event => {
         if (recording) { event.preventDefault(); event.returnValue = true; }

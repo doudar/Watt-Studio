@@ -94,6 +94,14 @@ partial class MainWindow
         ActionButton("Fields", () => EditFields(i));
         ActionButton("Details", () => ShowDetails(i));
         box.Children.Add(actions);
+        if (!opened && meters[i].Source.Kind == "BLE")
+        {
+            var drops = new Button { Name = "BleDiagnostics", Content = "BLE drops", Classes = { "Compact" },
+                Margin = new Thickness(0, 4, 0, 1) };
+            ToolTip.SetTip(drops, "Check Bluetooth disconnects and power gaps, or save a diagnostic report");
+            drops.Click += async (_, _) => await new BleWindow(recorder, i).ShowDialog(this);
+            box.Children.Add(drops);
+        }
     }
     static string ValueText(Metric m, double x) => Format(x, m == Ride.Latitude || m == Ride.Longitude ? "0.######" : m == Metric.Distance ? "0.###" : "0.#") + " " + m.Unit;
     void UpdateCards()

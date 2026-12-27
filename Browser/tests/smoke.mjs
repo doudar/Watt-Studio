@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { ZipFile } from "playwright-core/lib/utils";
 import { readFile, mkdir } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { host } from "./host.mjs";
 
 // Use real Chrome on the published, trimmed browser build. Avalonia paints
@@ -39,7 +40,41 @@ async function reportDownload(x, name) {
     assert.equal(file.suggestedFilename(), "Watt-Studio " + name);
     return readFile(await file.path());
 }
+async function checkBleDiagnostics() {
+    await click(330, 605); // Record via Bluetooth
+    await click(1120, 73); // Add sensor
+    assert.equal(await page.evaluate(() => bleFixture.devices[0].gatt.connected), true);
+    await click(1220, 73); // Record
+    await page.evaluate(() => bleFixture.sample());
+    await page.waitForTimeout(500);
+    const header = () => page.screenshot({clip: {x: 16, y: 5, width: 140, height: 20}});
+    const before = await header();
+    await click(130, 287); // BLE drops on Pedals
+    assert.ok(!before.equals(await header()), "Expected the diagnostics dialog over the recorder");
+    await page.evaluate(() => bleFixture.disconnect(0));
+    await page.waitForTimeout(2400); // More than three seconds after the power sample
+    const [snapshot] = await Promise.all([page.waitForEvent("download", {timeout: 15000}), click(870, 710)]);
+    assert.match(snapshot.suggestedFilename(), /BLE sensor 1 .*\.txt$/);
+    const text = await readFile(await snapshot.path(), "utf8");
+    assert.match(text, /Disconnects 1/);
+    assert.match(text, /Power gaps 1/);
+    assert.doesNotMatch(text, /Pedals|^pedals\b/m);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    await click(1220, 73); // Stop
+    const [download] = await Promise.all([page.waitForEvent("download", {timeout: 15000}), click(1050, 73)]);
+    assert.match(download.suggestedFilename(), /\.zip$/);
+    const archive = new ZipFile(await download.path());
+    try {
+        const root = (await archive.entries()).find(name => /^[^/]+\.csv$/.test(name));
+        assert.ok(root, "Expected a session CSV in the ZIP");
+        const report = await archive.read("Diagnostics/" + root.replace(/\.csv$/, ".txt"));
+        assert.match(report.toString(), /BLE diagnostics/);
+        assert.match(report.toString(), /Disconnected/);
+    } finally { archive.close(); }
+}
 try {
+    await page.addInitScript({path: fileURLToPath(new URL("ble-fixture.js", import.meta.url))});
     const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
     if (!offline) {
         assert.equal(response.status(), 200);
@@ -128,8 +163,10 @@ try {
     assert.equal(imported.length, 3);
     assert.match(imported[0], /Test pedals/);
     assert.match(imported[2], /,283$/);
+    await click(33, 18); // Home
+    await checkBleDiagnostics();
     assert.deepEqual(errors, []);
-    console.log("Browser loaded", url, "Demo, file import, PDF, HTML graphs and CSV downloads passed.");
+    console.log("Browser loaded", url, "Demo, file import, reports, CSV downloads and BLE diagnostics passed.");
 } catch (error) {
     console.error(errors);
     await mkdir("artifacts/tests", {recursive: true});
