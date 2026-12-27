@@ -78,15 +78,18 @@ public partial class CompareWindow : StudioWindow
         SetBusy(true);
         List<string> issues = [];
         List<Activity> additions = [];
+        bool openedEvents = false;
         try
         {
             foreach (string path in paths)
             {
                 CountText.Text = "Reading " + Path.GetFileName(path);
                 CountText.TextTrimming = TextTrimming.CharacterEllipsis;
-                if (sources.Count + additions.Count >= 8) { issues.Add("Eight sources are already loaded."); break; }
                 try
                 {
+                    if (await EventWindow.TryOpen(this, path)) { openedEvents = true; continue; }
+                    if (sources.Count + additions.Count >= 8)
+                        throw new InvalidDataException("Eight sources are already loaded.");
                     var incoming = await ComputeAsync(() => ActivityImport.Read(path));
                     if (incoming.Length + sources.Count + additions.Count > 8)
                         throw new InvalidDataException("This file would exceed eight sources.");
@@ -98,6 +101,7 @@ public partial class CompareWindow : StudioWindow
         }
         finally { SetBusy(false); CountText.Text = $"Activities   ·   {sources.Count}"; }
         if (issues.Count > 0 && IsVisible) await Dialogs.Alert(this, "Files skipped", string.Join("\n", issues));
+        if (openedEvents && sources.Count == 0) Close();
     }
     void SetBusy(bool value)
     {
@@ -107,7 +111,7 @@ public partial class CompareWindow : StudioWindow
         CanClose = !value;
 #endif
     }
-    static async Task<T> ComputeAsync<T>(Func<T> compute)
+    internal static async Task<T> ComputeAsync<T>(Func<T> compute)
     {
         if (!OperatingSystem.IsBrowser()) return await Task.Run(compute);
         // Let the single-threaded browser update the loading status between files.

@@ -30,7 +30,7 @@ sealed partial class BrowserShell : StudioWindow
     internal void Push(StudioWindow view)
     {
         int depth = pages.Count;
-        bool modal = view is not (CompareWindow or AnalysisWindow or LiveView);
+        bool modal = view is not (CompareWindow or AnalysisWindow or EventWindow or LiveView);
         double idealWidth = double.IsFinite(view.Width) ? view.Width : 780;
         double idealHeight = double.IsFinite(view.Height) ? view.Height : 600;
         var previous = layers.Children[^1];

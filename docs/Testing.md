@@ -20,7 +20,9 @@ Choose **Save PDF report** or **Save HTML report** in **Analysis**. Saving appli
 - **Power profile** covers timed readings in watts. Peak windows require uninterrupted readings. In point-order comparisons the app cannot infer durations, work or time in zones.
 - **GPS separation** compares distances between matched positions. Path length differences use common endpoints. The reports omit coordinates and map tiles.
 
-Reports show up to 100 events in time order. Use **Events CSV** to save every flagged interval. Review sensor names, timestamps, test notes and health data before sharing reports.
+PDF and HTML reports show up to 100 events in time order. Use **Events CSV** to save every flagged interval. Open the CSV in Watt-Studio to review the list without changing the current comparison. Start and last are inclusive. The two readings come from the start of the event. A blank means the reading was missing, while a zero is a measurement. Open the original activities to inspect the charts or change the thresholds.
+
+Review sensor names, timestamps, test notes and health data before sharing reports.
 
 ## Ten rounds of prioritization
 

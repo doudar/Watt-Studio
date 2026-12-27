@@ -218,6 +218,17 @@ public partial class CompareWindow
         await single.Import([csv]);
         await single.Import([fit, gpx]);
         Expect(single.sources.Count == 3 && single.mode == Alignment.Elapsed, "append non-overlapping recordings");
+        single.Show();
+        var import = single.Import(["TestRides/events.csv"]);
+        for (int i = 0; i < 200 && single.OwnedWindows.Count == 0 && !import.IsCompleted; i++) await Task.Delay(10);
+        var viewer = single.OwnedWindows.OfType<EventWindow>().Single();
+        MainWindow.Render(viewer, "imported-events", 1080, 580);
+        var grid = viewer.FindControl<DataGrid>("EventList");
+        Expect(grid is { IsReadOnly: true, ItemsSource: List<EventCsv.Entry> { Count: 4 } },
+            "import the exported event list for review");
+        viewer.Close();
+        await import;
+        Expect(single.sources.Count == 3 && single.mode == Alignment.Elapsed, "events leave the comparison in place");
         single.Close();
         var bad = Path.Combine("TestRides", "not-an-activity.fit");
         File.WriteAllText(bad, "Invalid header");

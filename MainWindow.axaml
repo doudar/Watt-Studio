@@ -15,7 +15,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Classes="Ghost" Click="CompareClick" ToolTip.Tip="Compare FIT, GPX and CSV files  (Ctrl+I)" Content="Compare files"/>
                 <Button x:Name="ReceiverButton" Classes="Ghost" Click="ReceiverClick" Content="Receivers" ToolTip.Tip="Manage Bluetooth and ANT+ receivers" Margin="0,0,5,0"/>
-                <Button x:Name="OpenButton" Classes="Ghost" Click="OpenClick" ToolTip.Tip="Open a recording  (Ctrl+O)">
+                <Button x:Name="OpenButton" Classes="Ghost" Click="OpenClick" ToolTip.Tip="Open a recording or Events CSV  (Ctrl+O)">
                     <StackPanel Orientation="Horizontal"><Path Stroke="#363633" Width="15" Height="15" Stretch="Uniform" StrokeThickness="1.35" Data="M3 1 H10 L15 6 V17 H3 Z M10 1 V6 H15 M7 10 L9 8 L11 10 M9 8 V14" Margin="0,0,7,0"/><TextBlock Text="Open CSV"/></StackPanel>
                 </Button>
                 <Button x:Name="ExportButton" IsVisible="{Binding #Dashboard.IsVisible}" Classes="Ghost" Click="ExportClick" Margin="5,0,0,0" ToolTip.Tip="Export all recorded fields for the visible time range  (Ctrl+E)">

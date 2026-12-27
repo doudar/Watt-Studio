@@ -110,6 +110,14 @@ try {
     assert.match((await exportCsv())[0], /Pedals Heart rate.*Trainer Heart rate/);
 
     await click(33, 18); // Home
+    const [eventPicker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);
+    await eventPicker.setFiles({name:"Saved findings.csv", mimeType:"text/csv", buffer:Buffer.from(events)});
+    await page.waitForTimeout(1000);
+    const secondRow = () => page.screenshot({clip:{x:40, y:190, width:325, height:24}});
+    const before = await secondRow();
+    await click(440, 204); // Select the unexpected zero below the gap
+    assert.ok(!before.equals(await secondRow()), "Expected a selectable second event in the reopened CSV");
+    await click(33, 18); // Back from the event list to Home, without an empty comparison
     const [picker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);
     await picker.setFiles({
         name:"Lab ride.csv", mimeType:"text/csv",
