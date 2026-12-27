@@ -96,9 +96,9 @@ test("a blocked picker reports a permission issue and remains retryable", async 
     }
 });
 
-function fixture(performance = globalThis.performance) {
+function fixture(performance = globalThis.performance, document) {
     const context = vm.createContext({
-        isSecureContext: true, navigator: {}, performance, setInterval, clearInterval,
+        isSecureContext: true, navigator: {}, document, performance, setInterval, clearInterval,
         Event, EventTarget, DOMException, addEventListener() {}
     });
     const load = path => vm.runInContext(readFileSync(new URL(path, import.meta.url), "utf8"), context);
@@ -111,6 +111,16 @@ function fixture(performance = globalThis.performance) {
     const settle = () => new Promise(resolve => setImmediate(resolve));
     return {ble, fake, drain, settle};
 }
+
+test("simulated BLE works on a runner without Bluetooth support and leaves other features alone", () => {
+    for (const key of ["featurePolicy", "permissionsPolicy"]) {
+        const policy = {allowsFeature: name => name === "fullscreen"};
+        const {ble} = fixture(performance, {[key]: policy});
+        assert.equal(ble.problem(), "");
+        assert.equal(policy.allowsFeature("camera"), false);
+        assert.equal(policy.allowsFeature("fullscreen"), true);
+    }
+});
 
 test("user gesture, multiple GATT streams, disconnect, retry and cleanup", async () => {
     const {ble, fake, drain, settle} = fixture();

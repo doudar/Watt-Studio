@@ -52,4 +52,11 @@
             return selected;
         }
     }});
+    // Linux Chrome can report Bluetooth as unsupported even with a fake
+    // navigator.bluetooth. Model support alongside the simulated adapter.
+    const policy = globalThis.document?.permissionsPolicy ?? globalThis.document?.featurePolicy;
+    if (policy?.allowsFeature) {
+        const allows = policy.allowsFeature.bind(policy);
+        policy.allowsFeature = (feature, ...args) => feature === "bluetooth" || allows(feature, ...args);
+    }
 })();

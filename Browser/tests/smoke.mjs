@@ -40,10 +40,20 @@ async function reportDownload(x, name) {
     assert.equal(file.suggestedFilename(), "Watt-Studio " + name);
     return readFile(await file.path());
 }
+// BrowserShell restores focus to Import files on return to the landing page.
+// Activate the focused button with a real keypress so the picker gets a user gesture.
+async function importFromHome(file) {
+    const [picker] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
+    await picker.setFiles(file);
+    await page.waitForTimeout(1000);
+}
 async function checkBleDiagnostics() {
-    await click(330, 605); // Record via Bluetooth
+    assert.equal(await page.evaluate(() => wattBle.problem()), "", "Simulated Bluetooth should be available");
+    await page.keyboard.press("Tab"); // Import files → Record via Bluetooth
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
     await click(1120, 73); // Add sensor
-    assert.equal(await page.evaluate(() => bleFixture.devices[0].gatt.connected), true);
+    await page.waitForFunction(() => bleFixture.devices[0].gatt.connected, null, {timeout: 5000});
     await click(1220, 73); // Record
     await page.evaluate(() => bleFixture.sample());
     await page.waitForTimeout(500);
@@ -145,20 +155,16 @@ try {
     assert.match((await exportCsv())[0], /Pedals Heart rate.*Trainer Heart rate/);
 
     await click(33, 18); // Home
-    const [eventPicker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);
-    await eventPicker.setFiles({name:"Saved findings.csv", mimeType:"text/csv", buffer:Buffer.from(events)});
-    await page.waitForTimeout(1000);
+    await importFromHome({name:"Saved findings.csv", mimeType:"text/csv", buffer:Buffer.from(events)});
     const secondRow = () => page.screenshot({clip:{x:40, y:190, width:325, height:24}});
     const before = await secondRow();
     await click(440, 204); // Select the unexpected zero below the gap
     assert.ok(!before.equals(await secondRow()), "Expected a selectable second event in the reopened CSV");
     await click(33, 18); // Back from the event list to Home, without an empty comparison
-    const [picker] = await Promise.all([page.waitForEvent("filechooser"), click(300, 440)]);
-    await picker.setFiles({
+    await importFromHome({
         name:"Lab ride.csv", mimeType:"text/csv",
         buffer: Buffer.from('UTC,Seconds,"Test pedals"\n2026-01-01T10:00:00Z,0,271\n2026-01-01T10:00:01Z,1,283\n')
     });
-    await page.waitForTimeout(1000);
     const imported = await exportCsv();
     assert.equal(imported.length, 3);
     assert.match(imported[0], /Test pedals/);
