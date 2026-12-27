@@ -18,6 +18,7 @@ sealed class LiveView : StudioWindow
         public readonly Button Retry = new() { Content = "Reconnect", Classes = { "Compact" } };
         public readonly Button Remove = new() { Content = "Remove", Classes = { "Ghost" } };
         public readonly Button Fields = new() { Content = "Fields", Classes = { "Compact" } };
+        public readonly Button Drops = new() { Name = "BleDiagnostics", Content = "BLE drops", Classes = { "Compact" } };
         public bool Show = true;
         public bool Lost;
     }
@@ -204,9 +205,9 @@ sealed class LiveView : StudioWindow
         title.Children.Add(s.Name);
         var actions = Line();
         actions.Children.Add(s.Fields);
-        actions.Children.Add(s.Retry);
+        actions.Children.Add(s.Drops);
         actions.Children.Add(s.Remove);
-        cards.Children.Add(Card(new StackPanel { Spacing = 5, Children = { title, s.Status, s.Values, actions } }));
+        cards.Children.Add(Card(new StackPanel { Spacing = 5, Children = { title, s.Status, s.Values, actions, s.Retry } }));
     }
     void Attach(string id, string name)
     {
@@ -238,12 +239,16 @@ sealed class LiveView : StudioWindow
             WebBluetooth.Retry(id);
         };
         sensor.Fields.Click += (_, _) => EditFields(sensor);
+        sensor.Drops.Click += async (_, _) => await new BleWindow(recorder, sensors.IndexOf(sensor)).ShowDialog(this);
         sensors.Add(sensor);
         BeginPreview();
         AddCard(sensor);
     }
     void Drain()
     {
+        // All ages in this batch refer to the same instant, even if parsing
+        // thousands of queued events takes long enough to look like a gap.
+        long drainedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         string batch = WebBluetooth.Drain();
         if (batch == "") return;
         using var document = JsonDocument.Parse(batch);
@@ -264,15 +269,21 @@ sealed class LiveView : StudioWindow
             {
                 var frame = sensor.Decoder.Decode(item.GetProperty("uuid").GetGuid(),
                     Convert.FromHexString(item.GetProperty("value").GetString()!), item.GetProperty("instance").GetInt32());
-                recorder.ReceiveAt(meter, frame, item.GetProperty("age").GetDouble());
+                recorder.ReceiveAt(meter, frame, item.GetProperty("age").GetDouble(), drainedAt);
             }
             else if (kind is "ready" or "lost")
             {
+                bool established = meter.Connected;
                 meter.Connected = kind == "ready";
                 sensor.Lost = !meter.Connected;
                 meter.Status = message;
                 sensor.Retry.IsEnabled = true;
+                var link = meter.Connected ? BleLink.Ready
+                    : established && item.GetProperty("disconnected").GetBoolean() ? BleLink.Disconnected : BleLink.Failed;
+                recorder.Link(meter, link, item.GetProperty("age").GetDouble(), drainedAt);
             }
+            else if (kind == "overflow")
+                recorder.Link(meter, BleLink.Overflow, item.GetProperty("age").GetDouble(), drainedAt);
         }
     }
     void Tick()
@@ -417,6 +428,7 @@ sealed class LiveView : StudioWindow
                 WebBluetooth.Reset();
                 WebBluetooth.Recording(true);
                 if (!recorder.Data.Metrics.Any()) Warn("No measurements received. Check sensor availability before another recording.");
+                if (recorder.DiagnosticsError != null) Warn("BLE report missing from ZIP. Use BLE drops to save a copy.");
             }
             graph.Selection = null;
             Rebuild();

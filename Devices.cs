@@ -15,6 +15,8 @@ namespace WattStudio;
 enum BluetoothAddressType { Public, Random }
 #endif
 
+sealed class BleDisconnectedException() : IOException("Bluetooth disconnected.") { }
+
 record Source(string Name, string Host = "", int Port = 8081, ulong Address = 0,
     BluetoothAddressType AddressType = BluetoothAddressType.Public, int AntId = 0, int AntType = 0, int WheelMm = 2105,
     short? Rssi = null, DateTimeOffset? AdvertisedAt = null)
@@ -175,7 +177,7 @@ static partial class Power
                 await Task.Delay(1000, ct);
                 if (++ticks % 30 == 0) foreach (var read in poll) await read();
             }
-            throw new IOException("Bluetooth disconnected.");
+            throw new BleDisconnectedException();
         }
         finally
         {

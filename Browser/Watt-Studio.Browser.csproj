@@ -30,6 +30,7 @@
     <!-- Share the desktop views and data engine. Keep all native transports out. -->
     <Compile Include="../Globals.cs;../StudioWindow.cs;../Dialogs.cs;../Plot.cs;../PairPlot.cs;../TrackView.cs;../MapTiles.cs" />
     <Compile Include="../ActivityImport.cs;../Ride.cs;../SessionFields.cs;../Telemetry.cs;../Recorder.cs;../GattDecoder.cs" />
+    <Compile Include="../BleDiagnostics.cs;../BleWindow.cs" />
     <Compile Include="../Analysis.cs;../Comparison.cs;../SignalMatch.cs;../TestReport.cs;../FieldPicker.cs;../FieldVisibility.cs" />
     <Compile Include="../CompareWindow.axaml.cs;../AnalysisWindow.axaml.cs;../EventWindow.axaml.cs;../EventCsv.cs" />
     <Compile Include="../SensorColors.cs;../SensorColorPicker.cs;../ChartPanes.cs" />

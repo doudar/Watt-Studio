@@ -109,7 +109,7 @@ partial class MainWindow : Window
         if (Recording || review || demo || meters.Count >= Picker.MaxSensors) return;
         var picker = new Picker(meters);
         if (await picker.ShowDialog<bool>(this))
-            AddSensors(picker.Results, meter => meter.Start(recorder.Receive));
+            AddSensors(picker.Results, meter => meter.Start(recorder.Receive, (m, link) => recorder.Link(m, link)));
     }
     void AddSensors(IReadOnlyList<Source> sources, Action<Meter> start)
     {
@@ -379,6 +379,8 @@ partial class MainWindow : Window
         RecordButton.BorderBrush = Recording ? RecordingInk : Accent;
         Notice.Text = review ? file != null ? (opened ? "Opened  " : "Saved  ") + Path.GetFileName(file) : "Use Export CSV to keep your data."
             : Recording ? "Saving to Recordings as you ride." : demo ? "Simulated data. Record starts a new demo from zero." : "Record starts all sensors together and saves automatically.";
+        if (review && !opened && recorder.DiagnosticsError != null)
+            Notice.Text += " BLE report unavailable. Use BLE drops to save a copy.";
         ToolTip.SetTip(Notice, file);
         Cards.Children.Clear(); Table.Children.Clear(); cells.Clear(); cards.Clear();
         MakeTableRow(-1);

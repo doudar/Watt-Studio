@@ -14,6 +14,9 @@ sealed class Recorder : IDisposable
     readonly List<Note> notes = [];
     long epoch;
     Meter[] channels = [];
+    BleTracker[] diagnostics = [];
+    double? stoppedAt;
+    public string? DiagnosticsError { get; private set; }
     StreamWriter? aligned, raw, telemetry, packets;
     public Ride Data { get; private set; } = new([], DateTimeOffset.Now);
     public string? PathName { get; private set; }
@@ -53,6 +56,10 @@ sealed class Recorder : IDisposable
         lock (gate)
         {
             channels = meters;
+            stoppedAt = null;
+            DiagnosticsError = null;
+            diagnostics = meters.Select((m, i) => m.Source.Kind == "BLE" ? new BleTracker(i, m) : null)
+                .OfType<BleTracker>().ToArray();
             pending.Clear();
             bucket.Clear(); ids.Clear(); added.Clear(); notes.Clear();
             epoch = Stopwatch.GetTimestamp() - history * Stopwatch.Frequency;
@@ -79,9 +86,25 @@ sealed class Recorder : IDisposable
     static StreamWriter Writer(string path) => new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(true));
     public void Receive(Meter meter, int watts) => Receive(meter, new TelemetryFrame { Values = { [Metric.Power] = watts } });
     public void Receive(Meter meter, TelemetryFrame frame) => ReceiveAt(meter, frame, 0);
+    long Arrival(double ageMilliseconds, long? drainedAt) => Math.Max(epoch, (drainedAt ?? Stopwatch.GetTimestamp())
+        - (long)(ageMilliseconds * Stopwatch.Frequency / 1000));
+    internal void Link(Meter meter, BleLink state, double ageMilliseconds = 0, long? drainedAt = null)
+    {
+        lock (gate)
+        {
+            int i = Array.IndexOf(channels, meter);
+            if (i < 0) return;
+            double time = Stopwatch.GetElapsedTime(epoch, Arrival(ageMilliseconds, drainedAt)).TotalSeconds;
+            foreach (var tracker in diagnostics) tracker.Link(i, state, time);
+        }
+    }
+    internal BleReport Diagnostics(int index)
+    {
+        lock (gate) return diagnostics.First(t => t.SensorIndex == index).Report(Data.Start, stoppedAt ?? Seconds, stoppedAt.HasValue);
+    }
     // Web Bluetooth callbacks can precede the UI's next drain by several seconds
     // on a throttled tab. Preserve the relative packet time for aligned and raw logs.
-    internal void ReceiveAt(Meter meter, TelemetryFrame frame, double ageMilliseconds)
+    internal void ReceiveAt(Meter meter, TelemetryFrame frame, double ageMilliseconds, long? drainedAt = null)
     {
         lock (gate)
         {
@@ -90,12 +113,13 @@ sealed class Recorder : IDisposable
                 frame.Values[Ride.Latitude] = fix.Lat;
                 frame.Values[Ride.Longitude] = fix.Lon;
             }
-            long stamp = Stopwatch.GetTimestamp();
-            if (ageMilliseconds > 0)
-                stamp = Math.Max(epoch, stamp - (long)(ageMilliseconds * Stopwatch.Frequency / 1000));
+            long stamp = Arrival(ageMilliseconds, drainedAt);
             meter.Update(frame, stamp);
             int i = Array.IndexOf(channels, meter);
-            if (i >= 0) pending.Enqueue((i, Stopwatch.GetElapsedTime(epoch, stamp).TotalSeconds, frame));
+            if (i < 0) return;
+            double time = Stopwatch.GetElapsedTime(epoch, stamp).TotalSeconds;
+            foreach (var tracker in diagnostics) tracker.Receive(i, meter.Source.Kind, frame, time);
+            pending.Enqueue((i, time, frame));
         }
     }
     public void Simulate(int sec)
@@ -135,7 +159,8 @@ sealed class Recorder : IDisposable
         int end;
         lock (gate)
         {
-            end = (int)Seconds;
+            if (finish) stoppedAt ??= Seconds;
+            end = (int)(stoppedAt ?? Seconds);
             samples = pending.ToArray();
             pending.Clear();
             if (finish) channels = [];
@@ -171,7 +196,26 @@ sealed class Recorder : IDisposable
         while (Data.Rows.Count < end) Commit();
         if (finish && (bucket.Count != 0 || notes.Count != 0)) Commit();
         FlushFiles();
-        if (finish) Dispose();
+        if (finish)
+        {
+            Dispose();
+            if (diagnostics.Length > 0 && PathName != null) SaveDiagnostics(PathName);
+        }
+    }
+    void SaveDiagnostics(string path)
+    {
+        // Never turn an optional report failure into a failed ride save.
+        try
+        {
+            string folder = Path.Combine(Path.GetDirectoryName(path) ?? "", "Diagnostics");
+            Directory.CreateDirectory(folder);
+            using var output = Writer(Path.Combine(folder, Path.GetFileNameWithoutExtension(path) + ".txt"));
+            foreach (var tracker in diagnostics) output.WriteLine(Diagnostics(tracker.SensorIndex).Text());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticsError = ex.Message;
+        }
     }
     void Commit()
     {
@@ -192,7 +236,7 @@ sealed class Recorder : IDisposable
     void FlushFiles() { raw?.Flush(); packets?.Flush(); telemetry?.Flush(); aligned?.Flush(); }
     public void Pause()
     {
-        lock (gate) { channels = []; pending.Clear(); }
+        lock (gate) { stoppedAt ??= Seconds; channels = []; pending.Clear(); }
     }
     public void Dispose()
     {

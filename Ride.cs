@@ -60,7 +60,7 @@ sealed class Meter(Source source) : IDisposable
         }
     }
 #if !BROWSER
-    public void Start(Action<Meter, TelemetryFrame> receive)
+    public void Start(Action<Meter, TelemetryFrame> receive, Action<Meter, BleLink>? link = null)
     {
         var token = stop.Token;
         if (Source.AntId != 0)
@@ -72,9 +72,13 @@ sealed class Meter(Source source) : IDisposable
         {
             void State(string profile)
             {
+                if (token.IsCancellationRequested) return;
+                // Windows reports the first stream and then the full subscription list.
+                bool first = !Connected;
                 Details = profile;
                 Connected = true;
                 Status = "Waiting for data";
+                if (first && Source.Address != 0) link?.Invoke(this, BleLink.Ready);
             }
             void Sample(TelemetryFrame w)
             {
@@ -90,10 +94,14 @@ sealed class Meter(Source source) : IDisposable
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
+                    bool established = Connected;
                     Connected = false;
                     Interlocked.Exchange(ref LastAt, 0);
                     Details = ex is OperationCanceledException ? "Connection timed out" : ex.Message;
                     Status = "Retrying…";
+                    if (Source.Address != 0 && !token.IsCancellationRequested)
+                        link?.Invoke(this, !established ? BleLink.Failed :
+                            ex is BleDisconnectedException ? BleLink.Disconnected : BleLink.Interrupted);
                     await Task.Delay(4000, token);
                 }
             }

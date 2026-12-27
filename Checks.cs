@@ -115,6 +115,7 @@ partial class MainWindow
         await CompareWindow.CheckImports();
         CheckAnt();
         await TelemetryChecks.Run();
+        CheckBleDiagnostics();
         await CheckSessions();
         await CheckRadioSwitch();
         if (Environment.GetEnvironmentVariable("WATTSTUDIO_ANT_TEST") == "1") await CheckHardware();

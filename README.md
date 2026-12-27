@@ -110,6 +110,12 @@ Choose **Open earlier ride** on the welcome screen to browse recordings from pre
 4. Check that the meters are live and click **Record**. This starts a fresh timeline for all meters. **Stop & save** ends recording and opens review. **New ride** returns to live preview.
 5. Click **Open CSV** to revisit a session. **Try a demo ride** from the welcome screen creates a three-meter simulation. Demo recordings are marked separately.
 
+## Diagnose Bluetooth power drops
+
+Add your pedals over Bluetooth and confirm that watts appear. If you have a Bluetooth heart rate strap or another meter, add it too. Choose **Record**, pedal steadily and open **BLE drops** on the pedal card. The tool runs automatically, even with its window closed. It distinguishes reported disconnects from gaps of at least three seconds between power readings. A measured zero counts as data.
+
+Choose **Save report** for a text file you can share. **Stop & save** also puts a report for all Bluetooth sensors in `Recordings/Diagnostics` on desktop. In the browser, choose **Stop** and **Download ZIP** to keep the `Diagnostics` folder. The [pedal test guide](docs/Testing.md#diagnose-bluetooth-power-drops) explains the evidence and what to try next.
+
 ## Sensor colors
 
 Click the color square beside a sensor or activity in live preview, ride review or comparison. Choose one of eight presets or enter a custom hex color such as `#008866`, then select **Apply**. **Default** restores that source’s original color. The first three defaults are red, blue and yellow. Light traces have a darker outline and matching dark labels.

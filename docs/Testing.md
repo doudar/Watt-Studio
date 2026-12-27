@@ -8,6 +8,28 @@
 4. Press **Record**, perform the test and choose **Stop & save**. Hidden fields still record. Choose **Analyze recording** for detailed comparisons or **Compare files** to combine recordings with FIT and GPX files.
 5. Check clock alignment and the reference before interpreting errors. Select **Analysis**, set limits appropriate for the test and inspect any flagged intervals. Save the PDF or HTML report and export the event table if needed. A pass rate describes the selected data and thresholds. It cannot establish the accuracy of the reference meter.
 
+## Diagnose Bluetooth power drops
+
+1. Wake the pedals and use **Add sensor** to connect over BLE. For a comparison, connect a BLE heart rate strap or trainer to the same computer. A second sensor is optional. On desktop, you can also record ANT+ power from the same pedals if supported.
+2. Wait for watts and choose **Record**. Pedal steadily until a drop occurs. Keep the browser tab visible and the computer awake. Use **Reconnect** in the browser if needed. Desktop retries automatically.
+3. Open **BLE drops** on the pedal card during the ride or just after stopping. Match the elapsed time in the timeline to the drop you noticed. Each sensor number follows the card order, starting at 1.
+4. Choose **Save report** to share a snapshot for that sensor. Repeat the ride with one change at a time and compare the results.
+
+| Observation | What to check next |
+| --- | --- |
+| A disconnect followed by a reconnect | The Bluetooth connection ended. Move the receiver closer, repeat, then try closing other apps that connect to the pedals. |
+| Two BLE sensors disconnected within two seconds of each other | Check the shared receiver and computer sleep settings. Try another receiver or computer. |
+| Another BLE sensor sent data during the gap | The receiver was still getting some readings. Compare the pedals on another receiver or over ANT+ during the same interval. |
+| The pedals sent other data, unreadable power packets or unavailable watts | Check pedal firmware and compare with a second recorder. If the crank counter advanced, the pedals counted revolutions between readings. |
+| The sensor sent 0 W | Check cadence and whether you were coasting. Repeated zeros under load are worth comparing with a second power meter. |
+| The browser dropped queued packets | Repeat with the tab visible, then try desktop. This is a loss in the recording software. |
+
+The gap clock starts with the first valid power measurement. It includes a gap still open at stop. Three seconds is a screening threshold. Slow updates and sensor sleep can also produce gaps. Battery readings can predate the ride. The 15% reminder is a prompt to try a fresh battery or charge. Desktop signal strength, when available, comes from discovery only. Neither a scan value nor a gap proves interference or hardware failure.
+
+Changing sensors in preview or pressing **Record** starts a new timeline. The window shows the latest 25 events. The text file keeps the latest 250 completed events per sensor plus any open gap, with totals for the entire session. It contains timestamps and sensor numbers and omits device names, addresses, serial numbers, routes and raw packets. The full recording can include sensitive data. Share just the text file when possible.
+
+Find the automatic report in the **Diagnostics** folder beside the saved session CSV or inside the downloaded ZIP. Open the text file directly. Reopening a recording CSV alone cannot reconstruct connection events.
+
 ## Comparison reports
 
 Use **Show** on each card to include or exclude a sensor from all panes without changing its field settings. In **Analysis**, **Sensors** lists the sources that can supply the primary metric. Changes there also update the comparison charts. Hiding the reference selects another visible source. Keep at least one sensor selected for a report.
