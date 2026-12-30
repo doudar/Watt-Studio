@@ -79,7 +79,7 @@ The table records the decision from each round and the resulting implementation 
 
 Open **GPS tracks** and turn on **OpenStreetMap** to show the street layer. Scroll to zoom, drag to pan and right-click to fit. A circle marks the first visible fix and a square marks the last. Turning the layer on sends tile requests for the visible area and your IP address to OpenStreetMap. Local route drawing remains available without internet. Tiles are cached under the system’s local application data directory in `Watt-Studio/OSM`. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
-Open the original session CSV to review all channels. Keep the matching `Telemetry` subfolder alongside it when moving recordings. The standalone all-field CSV is for spreadsheets. The `Raw` directory contains individual watts and packet data. Files may include location, device identifiers and health information. Review before sharing.
+Open the original session CSV with its matching `Telemetry` subfolder to review all channels and sensor details. For a single file, choose **Export CSV → All fields**. Reopen it in Watt-Studio to compare the recorded measurements by sensor, or open it in a spreadsheet. The `Raw` directory contains individual watts and packet data. Files may include location, device identifiers and health information. Review before sharing.
 
 | Shortcut | Main window |
 | --- | --- |

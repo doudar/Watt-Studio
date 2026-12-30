@@ -170,6 +170,22 @@ try {
     assert.match(imported[0], /Test pedals/);
     assert.match(imported[2], /,283$/);
     await click(33, 18); // Home
+    // All fields exports can have more than eight channels across just two sensors.
+    await importFromHome({
+        name:"All fields.csv", mimeType:"text/csv",
+        buffer: Buffer.from('UTC,Seconds,"Pedals [ANT+] · Battery status","Pedals [ANT+] · Cadence  (rpm)",' +
+            '"Pedals [ANT+] · Left power  (W)","Pedals [ANT+] · Power  (W)","Pedals [ANT+] · Right power  (W)",' +
+            '"Trainer [DirCon] · Cadence  (rpm)","Trainer [DirCon] · FTMS Power  (W)",' +
+            '"Trainer [DirCon] · Power  (W)","Trainer [DirCon] · Speed  (km/h)"\n' +
+            '2026-01-01T10:00:00Z,0,2,82,125,261,136,82,255,258,28.5\n' +
+            '2026-01-01T10:00:01Z,1,,83,130,268,138,83,263,,29\n')
+    });
+    assert.deepEqual(await exportCsv(), [
+        'UTC,"Pedals [ANT+] Power  (W)","Trainer [DirCon] Power  (W)"',
+        "2026-01-01T10:00:00.000Z,261,258",
+        "2026-01-01T10:00:01.000Z,268,"
+    ]);
+    await click(33, 18); // Home
     await checkBleDiagnostics();
     assert.deepEqual(errors, []);
     console.log("Browser loaded", url, "Demo, file import, reports, CSV downloads and BLE diagnostics passed.");

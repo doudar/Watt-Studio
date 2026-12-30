@@ -14,7 +14,7 @@ Open [Watt-Studio](https://doudar.github.io/Watt-Studio/) and choose **Explore d
 
 If Pages opens a blank tab, try the [alternate page](https://doudar.github.io/Watt-Studio/launch.html) or [download Watt-Studio.html](https://github.com/doudar/Watt-Studio/releases/latest/download/Watt-Studio.html) from GitHub Releases. Open the saved file directly in your browser. Import, comparison and export work without a connection. Online map tiles still require internet access. Browser permissions for Bluetooth may differ for local files.
 
-- Choose **Import files** or drop FIT, GPX or Watt-Studio CSV files onto the page. Select a CSV alongside its matching file from the `Telemetry` folder to include heart rate, cadence and other channels. You can also open a complete Watt-Studio session ZIP. The web limit is 128 MB per selection, including expanded session data.
+- Choose **Import files** or drop FIT, GPX or Watt-Studio CSV files onto the page. An **All fields** CSV opens on its own. For an original recording, select its CSV together with the matching file from the `Telemetry` folder to include heart rate, cadence and other channels. You can also open a complete Watt-Studio session ZIP. The web limit is 128 MB per selection, including expanded session data.
 - We recommend desktop Chrome for live recording. Other browsers and mobile devices show a dismissible **Browser support** notice. If Web Bluetooth is unavailable, **How to record live** explains your options. File comparison and the demo remain available.
 - For live measurements, choose **Record via Bluetooth**. Use **Add sensor** once per device and grant access in the browser picker. Keep the screen awake and the tab visible during recording. **Stop** ends capture. Choose **Download ZIP** to save the recording with all channels and raw packets. You can return from **Review recording** to download the ZIP.
 - If **Add sensor** opens no picker, check that Bluetooth is on, a receiver is enabled and the browser allows this site to use Bluetooth. On Windows, check **Device Manager → Bluetooth** if the built-in adapter was disabled or a USB receiver was unplugged. Return to the tab and try **Add sensor** again. If the picker opens but your sensor is missing, wake the sensor, disconnect it from other apps and try **Show all BLE devices**.
@@ -96,7 +96,7 @@ Scroll to zoom, drag to pan, and right-click to reset. Hover near the route for 
 
 ### File limits
 
-Compare up to eight sources. Each column of a native recording CSV counts as a source. The importer accepts uncompressed files up to 128 MB, up to 500,000 points per source, and a comparison span up to seven days. Timed samples are grouped into one-second bins. Within a bin, scalar readings are averaged, and distance and position use the last measurement. FIT workout instructions without activity records cannot be plotted.
+Compare up to eight sources. Each sensor in a Watt-Studio CSV counts as one source, even when it has several measurement columns. The importer accepts uncompressed files up to 128 MB, up to 500,000 points per source, and a comparison span up to seven days. Timed samples are grouped into one-second bins. Within a bin, scalar readings are averaged, and distance and position use the last measurement. FIT workout instructions without activity records cannot be plotted.
 
 ## Opening earlier recordings
 
@@ -147,7 +147,9 @@ Bicycle Power supports direct watts (page 16), wheel torque (17) and crank torqu
 
 **Recordings folder** opens `Documents/Watt-Studio/Recordings`. Keep the session files and subfolders together. The main CSV stores UTC, elapsed seconds and one column per meter. Multiple samples in one second are averaged. Missing values are blank. A measured zero remains zero. The last bin can be partial. **Export CSV** saves the current visible range, preserving original timestamps.
 
-The Telemetry subfolder holds a corresponding JSONL file with all other one-second measurements, units and sensor details, including hidden fields. Reopening the original CSV automatically reads the matching telemetry. If this file is absent, only the original power columns are available. Use **Export CSV** for a standalone table of all recorded fields or a power-only file. Only the power-only format and original session CSVs are suitable for opening as native recordings.
+The Telemetry subfolder holds a corresponding JSONL file with all other one-second measurements, units and sensor details, including hidden fields. Reopening the original CSV on desktop automatically reads the matching telemetry. If this file is absent, only the original power columns are available.
+
+Choose **Export CSV → All fields** for a single file you can reopen with **Open CSV** or **Import files**. Watt-Studio groups the columns by sensor and preserves each measurement and its unit. Open **Fields** to show additional channels. **Power only** saves just the power readings and can also be reopened.
 
 The Raw subfolder includes a packet CSV of sensor payload bytes and any individual RR intervals. Another CSV stores each individual power reading with UTC, elapsed milliseconds and a meter number. Number 1 is the first power column in the main CSV, number 2 the second, and so on. Open the main CSV in Watt-Studio. The raw file is for external analysis.
 
@@ -216,7 +218,7 @@ These optional environment variables enable additional checks.
 
 | Variable | Value | Check |
 | --- | --- | --- |
-| `WATTSTUDIO_TEST_RIDE` | Full path to an unmodified session CSV | Reopen the recording and compare its export with the original |
+| `WATTSTUDIO_TEST_RIDE` | Full path to an unmodified session CSV or full-length All fields export | Reopen the recording and compare its export with the original |
 | `WATTSTUDIO_ANT_TEST` | `1` | Listen on the ANT+ USB stick and record a short sample if power is available |
 | `WATTSTUDIO_SCAN_TEST` | `1` | Scan for nearby BLE and DirCon meters for five seconds |
 | `WATTSTUDIO_MAP_SCREENSHOT` | `1` | Load OpenStreetMap tiles for the simulated route and save `routes-osm.png` in the test folder |

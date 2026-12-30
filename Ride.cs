@@ -157,8 +157,10 @@ sealed partial class Ride(string[] names, DateTimeOffset start)
         using var input = new TextFieldParser(path, Encoding.UTF8) { HasFieldsEnclosedInQuotes = true };
         input.SetDelimiters(",");
         var head = input.ReadFields();
-        if (head == null || head.Length is < 3 or > 10 || head[0] != "UTC" || head[1] != "Seconds")
-            throw new InvalidDataException("Choose a Watt-Studio session CSV from the Recordings folder.");
+        if (head == null || head.Length < 3 || head[0] != "UTC" || head[1] != "Seconds")
+            throw new InvalidDataException("Choose a Watt-Studio recording or an All fields or Power only export.");
+        if (head.Length - 2 > MaxChannels) throw new InvalidDataException("Too many CSV channels.");
+        var (names, columns, allFields) = CsvColumns(head[2..]);
         Ride? ride = null;
         int offset = 0;
         while (!input.EndOfData)
@@ -167,21 +169,31 @@ sealed partial class Ride(string[] names, DateTimeOffset start)
             if (row == null || row.Length != head.Length || !int.TryParse(row[1], out var second) || second < 0
                 || !DateTimeOffset.TryParse(row[0], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
                 throw new InvalidDataException("Invalid session row.");
-            if (ride == null) { ride = new(head[2..], date); offset = second; }
+            if (ride == null)
+            {
+                ride = new(names, date);
+                offset = second;
+                if (allFields)
+                    foreach (var c in columns) ride.Mark(c.Sensor, c.Field);
+            }
             if (second - offset != ride.Rows.Count) throw new InvalidDataException("Missing or out-of-order CSV rows.");
-            var values = new double[head.Length - 2];
-            for (int i = 0; i < values.Length; i++)
+            if ((long)ride.charts.Count * (ride.Rows.Count + 1) * names.Length > MaxTelemetryCells)
+                throw new InvalidDataException("Oversized CSV telemetry.");
+            ride.Append();
+            for (int i = 0; i < columns.Length; i++)
             {
                 var field = row[i + 2];
-                if (field == "") values[i] = double.NaN;
-                else if (!double.TryParse(field, NumberStyles.Float, CultureInfo.InvariantCulture, out values[i])
-                         || !(values[i] is >= -32768 and <= 32767)) throw new InvalidDataException("Invalid watts.");
+                if (field == "") continue;
+                var (sensor, metric) = columns[i];
+                if (!double.TryParse(field, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                    || !double.IsFinite(value) || (metric == Metric.Power && value is < -32768 or > 32767))
+                    throw new InvalidDataException($"Invalid {metric.Name} reading at second {second}.");
+                if (!allFields) ride.Mark(sensor, metric);
+                ride.For(metric).Rows[^1][sensor] = value;
             }
-            for (int i = 0; i < values.Length; i++) if (double.IsFinite(values[i])) ride.Mark(i, Metric.Power);
-            ride.Rows.Add(values);
         }
         if (ride == null) throw new InvalidDataException("The selected file has no readings.");
-        ride.ReadTelemetry(path);
+        if (!allFields) ride.ReadTelemetry(path);
         return ride;
     }
 }
