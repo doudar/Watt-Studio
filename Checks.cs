@@ -68,6 +68,9 @@ partial class MainWindow
         string? header = Expansion.Text;
         Verify(Title!.Contains(fullName) && header == fullName, "WATTS title and header: " + header);
         CheckEarlierRides();
+        CheckReleaseMetadata();
+        await CheckUpdateDownload();
+        await CheckUpdateFlow();
         DemoClick(this, new());
         Verify(n == 3 && Graph.Data.Rows.Count >= 180, "demo");
         Render(this, "demo");

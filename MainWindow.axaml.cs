@@ -30,10 +30,16 @@ partial class MainWindow : Window
     string? file;
     Ride session = new([], DateTimeOffset.Now);
     int n => session.Names.Length;
-    public MainWindow()
+    public MainWindow() : this(new HttpClientHandler()) { }
+
+    MainWindow(HttpMessageHandler updateHandler)
     {
         InitializeComponent();
-        Title = $"Watt-Studio {typeof(App).Assembly.GetName().Version!.ToString(3)}  ·  {Expansion.Text} (WATTS)";
+        updateHttp = new HttpClient(updateHandler) { MaxResponseContentBufferSize = 1024 * 1024 };
+        updateHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"Watt-Studio/{DesktopRelease.Installed}");
+        Title = $"Watt-Studio {DesktopRelease.Installed}  ·  {Expansion.Text} (WATTS)";
+        if (!App.IsTesting) Opened += async (_, _) => await CheckForUpdates(automatic: true);
+        Closed += (_, _) => CancelUpdates();
         AddHandler(KeyDownEvent, HotKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => { if (e.Key == Key.R) recordingKeyHeld = false; }, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => recordingKeyHeld = false;
@@ -366,6 +372,8 @@ partial class MainWindow : Window
         AnalyzeButton.IsVisible = review && file != null;
         Welcome.IsVisible = n == 0;
         Dashboard.IsVisible = n > 0;
+        UpdatesButton.IsEnabled = !Recording;
+        UpdateBanner.IsVisible = showUpdate && !Recording;
         ReceiverButton.IsEnabled = OpenButton.IsEnabled = !Recording;
         AddButton.IsVisible = !demo && !review && !Recording && n < Picker.MaxSensors;
         LeaveButton.IsVisible = !Recording && demo && !opened;

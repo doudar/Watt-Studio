@@ -7,7 +7,17 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Image Width="43" Height="43" Source="/Brand.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                 <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                    <TextBlock FontWeight="Bold" FontSize="22">Watt-Studio</TextBlock>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock FontWeight="Bold" FontSize="22">Watt-Studio</TextBlock>
+                        <Button x:Name="UpdatesButton" Classes="Ghost" Padding="6,2" VerticalAlignment="Center"
+                                Click="UpdatesClick" ToolTip.Tip="Check for updates" AutomationProperties.Name="Check for updates">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Path Stroke="{StaticResource Muted}" Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.4"
+                                      Data="M3 8 A7 7 0 0 1 15 5 L17 7 M17 2 V7 H12 M17 12 A7 7 0 0 1 5 15 L3 13 M3 18 V13 H8"/>
+                                <TextBlock Text="Updates" FontSize="12" Foreground="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                     <TextBlock x:Name="Expansion" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,1,0,0">Wattage Analysis &amp; Trainer Testing Studio</TextBlock>
                 </StackPanel>
             </StackPanel>
@@ -30,6 +40,25 @@
             </StackPanel>
             </Viewbox>
         </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" x:Name="UpdateBanner" IsVisible="False" Background="{StaticResource Paper}"
+            BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="22,11">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Path Width="21" Height="21" Stretch="Uniform" Stroke="{StaticResource Rust}" StrokeThickness="1.8"
+                  VerticalAlignment="Center" Margin="6,0,18,0" Data="M12 1 V16 M5 9 L12 16 L19 9 M2 15 V21 H22 V15"/>
+            <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,16,0" VerticalAlignment="Center">
+                <TextBlock x:Name="UpdateTitle" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock x:Name="UpdateStatus" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                <ProgressBar x:Name="UpdateProgress" IsVisible="False" Height="4" Margin="0,3,0,0" Maximum="100"
+                             HorizontalAlignment="Left" Width="300" Foreground="{StaticResource Orange}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button x:Name="ReleaseNotes" Classes="Ghost" Click="NotesClick" ToolTip.Tip="View this release on GitHub"/>
+                <Button x:Name="ShowPackage" Click="ShowPackageClick" Content="Show folder"/>
+                <Button x:Name="UpdateAction" Classes="Primary" Click="UpdateActionClick"/>
+                <Button x:Name="UpdateDismiss" Classes="Ghost" Click="DismissUpdateClick" Content="Later"/>
+            </StackPanel>
+        </Grid>
     </Border>
     <Grid Background="{StaticResource Workspace}"><Grid x:Name="Welcome">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,14" Width="826">
