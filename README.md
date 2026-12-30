@@ -26,7 +26,7 @@ Choose your installer from the [latest release](https://github.com/doudar/Watt-S
 
 | System | Installer | Setup |
 | --- | --- | --- |
-| Windows 10 version 2004 or later and Windows 11, x64 | `win-x64.msi` | Installs for your account and adds a Start menu shortcut. On the last screen, choose **Start Watt-Studio** or **View the README**, or both, then click **Finish**. |
+| Windows 10 version 2004 or later and Windows 11, x64 | `win-x64.msi` | Installs for your account and adds a Start menu shortcut. If Watt-Studio is running, save your recording, close the app and choose **Retry**. Choose **Cancel** to keep recording. On the last screen, choose **Start Watt-Studio** or **View the README**, or both, then click **Finish**. |
 | macOS, Apple Silicon or Intel | `osx-arm64.pkg` or `osx-x64.pkg` | Installs in Applications. Allow Bluetooth and local network access for sensor discovery. |
 | Debian or Ubuntu desktop, x64 | `linux-x64.deb` | Use `sudo apt install ./Watt-Studio-*-linux-x64.deb` in the download directory. Bluetooth uses BlueZ. The desktop requires X11 or XWayland. |
 

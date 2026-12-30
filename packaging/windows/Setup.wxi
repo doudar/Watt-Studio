@@ -1,4 +1,4 @@
-<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Binary Id="StudioLogo" SourceFile="$(var.Logo)" />
   <Property Id="DefaultUIFont" Value="StudioFont" />
   <Property Id="LaunchStudio" Value="1" />
@@ -6,14 +6,27 @@
   <CustomAction Id="OpenReadme" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Return="ignore" Impersonate="yes" />
   <CustomAction Id="StartWattStudio" FileRef="WattStudioExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
 
+  <!-- Detect only. Never close an application that could be recording a ride. -->
+  <util:CloseApplication Id="DetectStudio" Target="Watt-Studio.exe" Property="StudioRunning"
+                         CloseMessage="no" RebootPrompt="no" />
+  <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+
   <UI>
     <TextStyle Id="StudioFont" FaceName="Segoe UI" Size="9" />
     <TextStyle Id="StudioTitle" FaceName="Segoe UI" Size="13" Bold="yes" />
+    <ProgressText Action="ExecuteAction" Message="Preparing to install Watt-Studio..." />
+    <ProgressText Action="InstallValidate" Message="Checking for files in use..." />
+    <ProgressText Action="InstallInitialize" Message="Preparing the installation..." />
+    <ProgressText Action="RemoveExistingProducts" Message="Removing the previous version..." />
+    <ProgressText Action="InstallFiles" Message="Copying Watt-Studio files..." />
+    <ProgressText Action="CreateShortcuts" Message="Adding Watt-Studio to the Start menu..." />
+    <ProgressText Action="InstallFinalize" Message="Finishing the installation..." />
+
     <Dialog Id="StudioWelcome" Width="330" Height="166" Title="Watt-Studio Setup">
       <Control Id="Logo" Type="Bitmap" X="16" Y="14" Width="36" Height="32" Text="StudioLogo" />
       <Control Id="Title" Type="Text" X="60" Y="17" Width="254" Height="24" Text="{\StudioTitle}Install Watt-Studio [ProductVersion]" />
       <Control Id="Body" Type="Text" X="60" Y="49" Width="250" Height="56"
-               Text="Setup will install Watt-Studio for your account and add it to the Start menu. Close Watt-Studio before continuing." />
+               Text="Setup will install Watt-Studio for your account and add it to the Start menu." />
       <Control Id="Line" Type="Line" X="0" Y="122" Width="330" Height="1" />
       <Control Id="Install" Type="PushButton" X="180" Y="134" Width="64" Height="21" Default="yes" Text="&amp;Install">
         <Publish Event="EndDialog" Value="Return" />
@@ -23,9 +36,44 @@
       </Control>
     </Dialog>
 
+    <Dialog Id="StudioClose" Width="330" Height="166" Title="Watt-Studio Setup">
+      <Control Id="Logo" Type="Bitmap" X="16" Y="14" Width="36" Height="32" Text="StudioLogo" />
+      <Control Id="Title" Type="Text" X="60" Y="17" Width="254" Height="24" Text="{\StudioTitle}Close Watt-Studio to continue" />
+      <Control Id="Body" Type="Text" X="60" Y="43" Width="254" Height="50"
+               Text="Watt-Studio is running. Save any recording, close all Watt-Studio windows, then select Retry. To keep recording, select Cancel." />
+      <Control Id="StillOpen" Type="Text" X="60" Y="98" Width="254" Height="18" Hidden="yes"
+               ShowCondition="StudioRetried" Text="Watt-Studio is still running." />
+      <Control Id="Line" Type="Line" X="0" Y="122" Width="330" Height="1" />
+      <Control Id="Retry" Type="PushButton" X="180" Y="134" Width="64" Height="21" Default="yes" Text="&amp;Retry">
+        <!-- WiX sets a process count only if it finds a match. Clear any previous count first. -->
+        <Publish Property="StudioRunning" Order="1" />
+        <Publish Event="DoAction" Value="Wix4CloseApplications_X64" Order="2" />
+        <Publish Property="StudioRetried" Value="1" Condition="StudioRunning" Order="3" />
+        <Publish Event="EndDialog" Value="Return" Condition="NOT StudioRunning" Order="4" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" X="250" Y="134" Width="64" Height="21" Cancel="yes" Text="Cancel">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+
+    <!-- Windows Installer can find a new lock after the welcome screen check. -->
+    <Dialog Id="FilesInUse" Width="330" Height="206" Title="Watt-Studio Setup" KeepModeless="yes">
+      <Control Id="Title" Type="Text" X="16" Y="17" Width="298" Height="24" Text="{\StudioTitle}Files in use" />
+      <Control Id="Body" Type="Text" X="16" Y="43" Width="298" Height="36"
+               Text="Save your work and close the apps below, then select Retry. To leave them open, cancel setup." />
+      <Control Id="List" Type="ListBox" X="16" Y="82" Width="298" Height="68" Property="FileInUseProcess" Sunken="yes" TabSkip="yes" />
+      <Control Id="Line" Type="Line" X="0" Y="162" Width="330" Height="1" />
+      <Control Id="Retry" Type="PushButton" X="180" Y="174" Width="64" Height="21" Default="yes" Text="&amp;Retry">
+        <Publish Event="EndDialog" Value="Retry" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" X="250" Y="174" Width="64" Height="21" Cancel="yes" Text="Cancel">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+
     <Dialog Id="StudioProgress" Width="330" Height="166" Title="Watt-Studio Setup" Modeless="yes">
       <Control Id="Title" Type="Text" X="16" Y="17" Width="298" Height="24" Text="{\StudioTitle}Installing Watt-Studio" />
-      <Control Id="Status" Type="Text" X="16" Y="52" Width="298" Height="24">
+      <Control Id="Status" Type="Text" X="16" Y="52" Width="298" Height="24" Text="Preparing to install Watt-Studio...">
         <Subscribe Event="ActionText" Attribute="Text" />
       </Control>
       <Control Id="Progress" Type="ProgressBar" X="16" Y="80" Width="298" Height="15" ProgressBlocks="yes">
@@ -56,8 +104,14 @@
 
   <!-- Only a successful, interactive install or upgrade offers to open files. -->
   <InstallUISequence>
-    <Show Dialog="StudioWelcome" Before="StudioProgress" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
+    <Show Dialog="StudioWelcome" Before="Wix4CloseApplications_X64" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
+    <Custom Action="Wix4CloseApplications_X64" Before="StudioClose" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
+    <Show Dialog="StudioClose" Before="StudioProgress" Condition="StudioRunning" />
     <Show Dialog="StudioProgress" Before="ExecuteAction" Condition='NOT Installed AND NOT (REMOVE~="ALL")' />
     <Show Dialog="StudioFinish" OnExit="success" Condition='NOT Installed AND NOT (REMOVE~="ALL") AND UILevel = 5' />
   </InstallUISequence>
+  <!-- The utility's default execution just before InstallFiles would be too late. -->
+  <InstallExecuteSequence>
+    <Custom Action="override Wix4CloseApplications_X64" Before="InstallFiles" Condition="0" />
+  </InstallExecuteSequence>
 </Include>
