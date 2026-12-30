@@ -86,9 +86,10 @@ partial class MainWindow
         if (Environment.GetEnvironmentVariable("WATTSTUDIO_TEST_RIDE") is string previous)
         {
             LoadRide(previous);
-            Verify(review && opened && Graph.Data.Rows.Count != 0, "open previous release recording");
-            Graph.Data.Export("roundtrip.csv", 0, Graph.Data.Rows.Count);
-            Verify(File.ReadAllLines(previous).SequenceEqual(File.ReadAllLines("roundtrip.csv")), "round-trip previous ride");
+            Verify(review && opened && session.Rows.Count != 0, "open previous release recording");
+            if (File.ReadLines(previous).First() == session.Header) session.Export("roundtrip.csv", 0, session.Rows.Count);
+            else session.ExportAll("roundtrip.csv", 0, session.Rows.Count);
+            Verify(File.ReadLines(previous).SequenceEqual(File.ReadLines("roundtrip.csv")), "round-trip previous ride");
         }
         var a = new Meter(new("Pedals, left", "localhost"));
         var b = new Meter(new("Crank", "other"));

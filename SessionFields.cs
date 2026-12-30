@@ -9,6 +9,8 @@ sealed record SessionRow(int Second, List<Column>? Added, Dictionary<int, double
 
 sealed partial class Ride
 {
+    const int MaxChannels = 4096, MaxTelemetryCells = 30_000_000;
+    const string FieldSeparator = " · ";
     public static readonly Metric Latitude = new("Latitude", "°"), Longitude = new("Longitude", "°");
     readonly HashSet<Column> fields = [];
     readonly Dictionary<Metric, Ride> charts = [];
@@ -47,7 +49,7 @@ sealed partial class Ride
     public void ExportAll(string path, int first, int end)
     {
         var series = fields.OrderBy(c => c.Sensor).ThenBy(c => c.Field.Name)
-            .Select(c => (c.Sensor, Title: Field($"{Names[c.Sensor]} · {c.Field}"), Data: For(c.Field))).ToArray();
+            .Select(c => (c.Sensor, Title: Field($"{Names[c.Sensor]}{FieldSeparator}{c.Field}"), Data: For(c.Field))).ToArray();
         using var file = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));
         file.WriteLine("UTC,Seconds," + string.Join(",", series.Select(c => c.Title)));
         for (int s = first; s < end; s++)
@@ -61,6 +63,47 @@ sealed partial class Ride
             }
             file.WriteLine();
         }
+    }
+    static (string[] Names, Column[] Columns, bool AllFields) CsvColumns(string[] labels)
+    {
+        // A power-only label may itself contain " · " to distinguish devices
+        // with the same name. In that case it still ends with the [transport].
+        if (!labels.Any(s => !s.EndsWith(']') && s.Contains(FieldSeparator)))
+        {
+            if (labels.Length > 8) throw new InvalidDataException("Choose a recording with at most eight sensors.");
+            return (labels, labels.Select((_, i) => new Column(i, Metric.Power)).ToArray(), false);
+        }
+
+        var names = new List<string>();
+        var columns = new List<Column>();
+        foreach (var label in labels)
+        {
+            int split = label.LastIndexOf(FieldSeparator, StringComparison.Ordinal);
+            if (split <= 0 || label.EndsWith(']')) throw new InvalidDataException("Invalid All fields CSV header.");
+            string name = label[..split], field = label[(split + FieldSeparator.Length)..];
+            int paren = field.LastIndexOf("  (", StringComparison.Ordinal);
+            string unit = "";
+            if (paren >= 0)
+            {
+                if (!field.EndsWith(')') || paren + 4 >= field.Length)
+                    throw new InvalidDataException("Invalid unit in All fields CSV header.");
+                unit = field[(paren + 3)..^1];
+                field = field[..paren];
+            }
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(field))
+                throw new InvalidDataException("Missing sensor or field name in CSV header.");
+            int sensor = names.IndexOf(name);
+            if (sensor < 0)
+            {
+                if (names.Count == 8) throw new InvalidDataException("Choose a recording with at most eight sensors.");
+                sensor = names.Count;
+                names.Add(name);
+            }
+            columns.Add(new(sensor, new Metric(field, unit)));
+        }
+        if (columns.Distinct().Count() != columns.Count)
+            throw new InvalidDataException("Duplicate sensor and field in CSV header.");
+        return (names.ToArray(), columns.ToArray(), true);
     }
     internal static string Sidecar(string path) => Path.Combine(Path.GetDirectoryName(path) ?? "", "Telemetry", Path.GetFileNameWithoutExtension(path) + ".jsonl");
     void ReadTelemetry(string path)
@@ -84,8 +127,8 @@ sealed partial class Ride
                 foreach (var c in record.Added ?? [])
                 {
                     if (c?.Field?.Name == null || c.Field.Unit == null || c.Field == Metric.Power ||
-                        (uint)c.Sensor >= Names.Length || Has(c.Sensor, c.Field) || columns.Count >= 4096 ||
-                        (!charts.ContainsKey(c.Field) && (long)(charts.Count + 1) * Rows.Count * Names.Length > 30_000_000))
+                        (uint)c.Sensor >= Names.Length || Has(c.Sensor, c.Field) || columns.Count >= MaxChannels ||
+                        (!charts.ContainsKey(c.Field) && (long)(charts.Count + 1) * Rows.Count * Names.Length > MaxTelemetryCells))
                         throw new InvalidDataException("Invalid or oversized telemetry channel list.");
                     columns.Add(c);
                     Mark(c.Sensor, c.Field);
@@ -123,6 +166,8 @@ sealed partial class Ride
                     p.Position = Location.From(lat, lon, 0);
                 a.Add(p);
             }
+            // An exported interval can contain only gaps for one of its sensors.
+            if (a.Details.Count == 0 && !a.Points.Any(p => p.Values.Count != 0)) continue;
             a.Complete();
             result.Add(a);
         }

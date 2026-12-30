@@ -68,7 +68,11 @@ partial class MainWindow
         var imports = ActivityImport.Read(capture.PathName!);
         Verify(imports[0].Points[2].Position == frame.Position && imports[0].Metrics.Contains(Metric.Gps), "session to GPS");
         ride.ExportAll("all.csv", 2, 3);
-        Verify(File.ReadLines("all.csv").First().Contains("Heart rate") && File.ReadLines("all.csv").Count() == 2, "full export");
+        var range = Ride.Open("all.csv");
+        Verify(range.Names.SequenceEqual(ride.Names) && range.Start == ride.Start.AddSeconds(2) && range.Rows.Count == 1
+            && range.For(Metric.Heart).Rows[0][0] == 145 && range.Rows[0][1] == 0 && !range.Has(0, Metric.Power)
+            && range.Activities()[0].Points[0].Position == frame.Position, "reopen a short All fields selection with duplicate device names");
+        CheckFieldCsv();
         var packets = Path.Combine(folder, "Raw", "Packets " + Path.GetFileName(capture.PathName!));
         Verify(File.ReadAllText(packets).Contains("1090,400 420"), "raw payload and ordered RR");
         var center = TrackView.Project(new(0, 0, 0), 0);
@@ -98,5 +102,60 @@ partial class MainWindow
         Render(host, "map-off", 480, 320);
         Verify(!map.HasStreetTiles, "layer toggle clears tiles");
         host.Close();
+    }
+
+    static void CheckFieldCsv()
+    {
+        string path = Path.Combine("TestRides", "fields.csv");
+        string[] sensors = ["Pedals, \"left\" [ANT+]", "Trainer [DirCon]", "Strap [BLE]"];
+        var ride = new Ride(sensors, DateTimeOffset.UnixEpoch);
+        var torque = new Metric("Accumulated crank torque", "N·m");
+        var ftms = new Metric("FTMS Power", "W");
+        var revolutions = new Metric("Wheel revolutions", "rev");
+        var level = new Metric("Resistance level", "");
+        foreach (int i in new[] { 0, 1 })
+        {
+            ride.Mark(i, Metric.Power);
+            ride.Mark(i, Metric.Cadence);
+        }
+        ride.Mark(0, torque);
+        ride.Mark(1, ftms);
+        ride.Mark(1, revolutions);
+        ride.Mark(1, level);
+        ride.Mark(2, Metric.Heart);
+        ride.Append();
+        ride.Append();
+        ride.Rows[0][0] = 220;
+        ride.Rows[1][1] = 0;
+        ride.For(Metric.Cadence).Rows[0][0] = 87;
+        ride.For(Metric.Cadence).Rows[0][1] = 88.12345678901234;
+        ride.For(torque).Rows[0][0] = 312.78125;
+        ride.For(ftms).Rows[0][1] = 41;
+        ride.For(revolutions).Rows[1][1] = 65536;
+        ride.For(level).Rows[1][1] = 32;
+        ride.ExportAll(path, 0, 2);
+        File.WriteAllText(Ride.Sidecar(path), "Unrelated telemetry");
+        var loaded = Ride.Open(path);
+        loaded.ExportAll("fields-roundtrip.csv", 0, 2);
+        Verify(loaded.Names.SequenceEqual(sensors) && File.ReadLines(path).SequenceEqual(File.ReadLines("fields-roundtrip.csv")),
+            "standalone All fields CSV preserves quoted labels, units, empty channels and precision");
+        var sources = ActivityImport.Read(path);
+        Verify(sources.Length == 2 && sources[0].Points[0].Values[torque] == 312.78125
+            && !sources[1].Points[0].Values.ContainsKey(Metric.Power) && sources[1].Points[0].Values[ftms] == 41
+            && sources[1].Points[1].Values[Metric.Power] == 0 && sources[1].Points[1].Values[revolutions] == 65536
+            && sources[1].Points[1].Values[level] == 32, "group fields by sensor and preserve power gaps and zeroes");
+
+        void Reject(string header, string row)
+        {
+            File.WriteAllText("invalid.csv", $"UTC,Seconds,{header}\n2026-01-01T00:00:00Z,0,{row}\n");
+            try { Ride.Open("invalid.csv"); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("Accepted invalid recording: " + header);
+        }
+        Reject("A · Power  (W),A · Power  (W)", "1,2");
+        Reject("A · Power  (W),B", "1,2");
+        Reject("A · Cadence  (rpm)", "NaN");
+        Reject("A", "65536");
+        Reject(string.Join(",", Enumerable.Range(1, 9).Select(i => $"Sensor {i} · Power  (W)")), "1,2,3,4,5,6,7,8,9");
     }
 }
