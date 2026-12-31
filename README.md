@@ -32,6 +32,16 @@ Choose your installer from the [latest release](https://github.com/doudar/Watt-S
 
 Current packages have no publisher certificate. The macOS app has an ad hoc signature and is not notarized. The operating system may warn or block installation. Verify the installer against the published `SHA256SUMS.txt` before installing.
 
+### Update the desktop app
+
+Watt-Studio checks GitHub for the latest stable release when you open it. The check runs in the background and sends no ride or sensor data. Choose **Updates** next to the app name to check again. You can keep using the app offline.
+
+1. Review **Release notes** or choose **Later** to hide the banner. If the installer for your system is still building, choose **View release** to see the available downloads or **Check again** later.
+2. Choose **Download update**. Watt-Studio checks the file size and SHA-256 against the GitHub release, then checks the file again before opening it.
+3. Save your work and choose **Open installer**. On Windows, confirm **Close and install**. On macOS and Linux, quit Watt-Studio before continuing in the installer. If setup doesn't open, choose **Show folder** to find the package.
+
+Update controls are unavailable while recording. Stop and save the ride first. Installation always requires your action.
+
 ## Configure the dashboard
 
 Use the pane count dropdown above the charts on the dashboard or in Compare. Choose **1 pane** and **Power (W)** for a full-height power chart. To see heart rate underneath, choose **2 panes** and select **Heart rate (bpm)** in the lower pane. Drag across either chart to inspect the same interval in both. **Make primary** moves a field to the top and uses it for the comparison table, analysis and exports.
